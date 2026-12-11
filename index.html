@@ -52,6 +52,8 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 .hud i{font-style:normal;color:var(--red)}
 #sprint{font:13px Georgia,serif;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);padding:7px 8px}
 #sprint.go{background:var(--ink);color:var(--paper)}
+#toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);max-width:92%;background:#fffaf0;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:8px 12px;font-size:14px;text-align:center;display:none;z-index:9}
+#toast small{display:block;font-size:11px;color:var(--soft)}
 .foot{font-size:11px;color:var(--soft);text-align:center;margin-top:10px;font-style:italic}
 </style>
 </head>
@@ -88,6 +90,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 <div class="sub">Press and hold to curl. Release at FULL for full tokens.</div>
 <div class="hud"><span>Streak <b id="stk">0</b> <i id="mult">x1.0</i></span><span>Best <b id="bstk">0</b></span><button id="sprint">Sprint 15s</button></div>
 <div id="msg"></div>
+<div id="toast"></div>
 
 <div class="card" id="trainerCard"></div>
 
@@ -108,16 +111,16 @@ var FINGERS={
 };
 var FORDER=["pinky","ring","middle","index","thumb"];
 var EXER=[
- {id:"index",name:"Index Curl",f:["index"],cost:0},
- {id:"middle",name:"Middle Curl",f:["middle"],cost:50,req:["index"]},
- {id:"im",name:"Index + Middle",f:["index","middle"],cost:150,req:["index","middle"]},
- {id:"ring",name:"Ring Curl",f:["ring"],cost:400,req:["middle"]},
- {id:"pinky",name:"Pinky Curl",f:["pinky"],cost:800,req:["ring"]},
- {id:"thumb",name:"Thumb Press",f:["thumb"],cost:1500,req:["index"]},
- {id:"pinch",name:"Clothespin Pinch",f:["thumb","index"],cost:2500,hand:1,prop:"clothespin",req:["thumb","index"]},
- {id:"ball",name:"Squeeze Ball",f:FORDER,cost:3500,hand:1,prop:"ball",req:["index","middle","ring","pinky","thumb"]},
- {id:"grip",name:"Spring Gripper",f:FORDER,cost:5000,hand:1,prop:"gripper",req:["ball"]},
- {id:"push",name:"Fingertip Push-ups",f:FORDER,cost:8000,hand:1,prop:"pushup",req:["grip"]}
+ {id:"index",name:"Index Curl",f:["index"]},
+ {id:"middle",name:"Middle Curl",f:["middle"],req:["index"],unl:[["index",40]]},
+ {id:"im",name:"Index + Middle",f:["index","middle"],req:["index","middle"]},
+ {id:"ring",name:"Ring Curl",f:["ring"],req:["middle"],unl:[["middle",80]]},
+ {id:"pinky",name:"Pinky Curl",f:["pinky"],req:["ring"],unl:[["ring",120]]},
+ {id:"thumb",name:"Thumb Press",f:["thumb"],req:["pinky"],unl:[["pinky",120],["index",160]]},
+ {id:"pinch",name:"Clothespin Pinch",f:["thumb","index"],hand:1,prop:"clothespin",req:["thumb","index"]},
+ {id:"ball",name:"Squeeze Ball",f:FORDER,hand:1,prop:"ball",req:["pinch"],unl:[["thumb",160]]},
+ {id:"grip",name:"Spring Gripper",f:FORDER,hand:1,prop:"gripper",req:["ball"],unl:[["index",320],["middle",320],["ring",320],["pinky",320],["thumb",320]]},
+ {id:"push",name:"Fingertip Push-ups",f:FORDER,hand:1,prop:"pushup",req:["grip"],unl:[["index",640],["middle",640],["ring",640],["pinky",640],["thumb",640]]}
 ];
 var WEIGHTS=[
  {id:"clip",name:"Paperclip",lb:0.01,cost:0,shape:"clip"},
@@ -166,7 +169,11 @@ function balance(ex){if(ex.f.length<2)return 1;var a=ex.f.map(strength);return M
 function balNeed(ex){return ex.hand?0.7:0.8}
 function balMsg(ex){var a=ex.f.slice().sort(function(x,y){return strength(x)-strength(y)});
  return FINGERS[a[0]].name+" is at "+Math.round(balance(ex)*100)+" percent of the "+FINGERS[a[a.length-1]].name+". Train it to "+Math.round(balNeed(ex)*100)+" percent to work them together."}
-function lockReason(e){if(e.req)for(var i=0;i<e.req.length;i++)if(S.ex.indexOf(e.req[i])<0)return "Unlock "+exById(e.req[i]).name+" first.";
+function unlMet(e){if(e.req)for(var i=0;i<e.req.length;i++)if(S.ex.indexOf(e.req[i])<0)return false;
+ if(e.unl)for(var j=0;j<e.unl.length;j++)if(S.fingers[e.unl[j][0]].mp<e.unl[j][1])return false;return true}
+function unlText(e){if(e.req)for(var i=0;i<e.req.length;i++)if(S.ex.indexOf(e.req[i])<0)return "after "+exById(e.req[i]).name;
+ if(e.unl){var m=e.unl.filter(function(u){return S.fingers[u[0]].mp<u[1]})[0];if(m)return FINGERS[m[0]].name+" growth "+Math.floor(S.fingers[m[0]].mp)+"/"+m[1]}return ""}
+function lockReason(e){if(!unlMet(e))return e.name+" unlocks at "+unlText(e)+". Level up your hand in Boosts to raise the growth cap.";
  if(e.f.length>1&&balance(e)<balNeed(e))return balMsg(e);return ""}
 function stringFor(lb){for(var i=0;i<STRINGS.length;i++)if(STRINGS[i].cap>=lb)return STRINGS[i];return STRINGS[STRINGS.length-1]}
 function stage(inj){return inj>=100?4:inj>=75?3:inj>=50?2:inj>=25?1:0}
@@ -177,7 +184,7 @@ function unlockedFinger(k){return S.ex.some(function(id){return exById(id).f.ind
 function exById(id){for(var i=0;i<EXER.length;i++)if(EXER[i].id===id)return EXER[i]}
 function wById(id){for(var i=0;i<WEIGHTS.length;i++)if(WEIGHTS[i].id===id)return WEIGHTS[i]}
 function cap(){var c=0;S.strings.forEach(function(id){STRINGS.forEach(function(s){if(s.id===id&&s.cap>c)c=s.cap})});return c}
-function swagger(){var s=0;FORDER.forEach(function(k){var d=S.fingers[k].deco;STYLE.forEach(function(it){if(d[it.slot])s+=it.sw})});return s}
+function swagger(){var s=0;FORDER.forEach(function(k){var d=S.fingers[k].deco;STYLE.forEach(function(it){if(d[it.slot])s+=it.sw});if(d.polish&&d.polish.d&&d.polish.d!=="solid")s+=1});return s}
 function load_lb(ex,w){var lb=w.lb;ex.f.forEach(function(k){if(S.fingers[k].deco.ring)lb+=1});return lb}
 function exStrength(ex){var s=0;ex.f.forEach(function(k){s+=strength(k)});return s}
 function pumpCost(ex,w){var r=load_lb(ex,w)/exStrength(ex);var c=2.5*Math.pow(r,1.3);if(c<0.3)c=0.3;
@@ -237,9 +244,21 @@ function drawFinger(g,k,active){
   el("path",{d:"M"+(-h*0.35*c)+" "+(y+1)+" q"+(h*0.35*c)+" -2 "+(h*0.7*c)+" 0",fill:"none",stroke:"#1d1a16","stroke-width":0.5},inner);
   el("path",{d:"M"+(-h*0.25*c)+" "+(y+4)+" q"+(h*0.25*c)+" -1.5 "+(h*0.5*c)+" 0",fill:"none",stroke:"#1d1a16","stroke-width":0.4},inner)});
  var nw=wd*0.52,nh=(L-J[J.length-1])*0.55,ny=L-nh-4;
- el("path",{d:"M"+(-nw/2)+" "+ny+" q"+(nw/2)+" -3 "+nw+" 0 v"+(nh*0.6)+" q0 "+(nh*0.4)+" "+(-nw/2)+" "+(nh*0.4)+" q"+(-nw/2)+" 0 "+(-nw/2)+" "+(-nh*0.4)+"z",fill:F.deco.polish?"#1d1a16":"#fbf7ec",stroke:"#1d1a16","stroke-width":0.9},inner);
- el("path",{d:"M"+(-nw/2+2)+" "+(ny+3)+" q"+(nw/2-2)+" -2 "+(nw-4)+" 0",fill:"none",stroke:F.deco.polish?"#fff":"#1d1a16","stroke-width":0.5},inner);
- if(F.deco.polish)el("path",{d:"M"+(-nw/4)+" "+(ny+4)+" v"+(nh*0.6),stroke:"#fff","stroke-width":1.4},inner);
+ var nd="M"+(-nw/2)+" "+ny+" q"+(nw/2)+" -3 "+nw+" 0 v"+(nh*0.6)+" q0 "+(nh*0.4)+" "+(-nw/2)+" "+(nh*0.4)+" q"+(-nw/2)+" 0 "+(-nw/2)+" "+(-nh*0.4)+"z";
+ var pol=F.deco.polish;if(pol===1)pol={c:"midnight",d:"solid"};
+ var col=pol?colById(pol.c):null;
+ el("path",{d:nd,fill:col?col.hex:"#fbf7ec",stroke:"#1d1a16","stroke-width":0.9},inner);
+ if(pol&&pol.d!=="solid"){var cid="nc"+k;var cp=el("clipPath",{id:cid},inner);el("path",{d:nd},cp);
+  var dg=el("g",{"clip-path":"url(#"+cid+")"},inner);var lite=col.dark?"#fff":"#1d1a16";
+  if(pol.d==="french")el("rect",{x:-nw/2,y:ny+nh*0.68,width:nw,height:nh,fill:"#fffaf0"},dg);
+  if(pol.d==="dots"){[[-0.22,0.25],[0.2,0.4],[-0.1,0.62],[0.18,0.8]].forEach(function(q){el("circle",{cx:q[0]*nw,cy:ny+q[1]*nh,r:nw*0.09,fill:lite},dg)})}
+  if(pol.d==="stripes"){for(var si=-2;si<4;si++)el("line",{x1:-nw/2+si*nw*0.3,y1:ny,x2:-nw/2+si*nw*0.3+nw*0.5,y2:ny+nh,stroke:lite,"stroke-width":nw*0.09},dg)}
+  if(pol.d==="checker"){for(var cx2=0;cx2<3;cx2++)for(var cy2=0;cy2<4;cy2++)if((cx2+cy2)%2)el("rect",{x:-nw/2+cx2*nw/3,y:ny+cy2*nh/4,width:nw/3,height:nh/4,fill:lite},dg)}
+  if(pol.d==="flames")el("path",{d:"M"+(-nw/2)+" "+ny+" h"+nw+" v"+(nh*0.25)+" q"+(-nw*0.12)+" "+(nh*0.45)+" "+(-nw*0.2)+" "+(nh*0.1)+" q"+(-nw*0.1)+" "+(nh*0.5)+" "+(-nw*0.3)+" "+(nh*0.05)+" q"+(-nw*0.12)+" "+(nh*0.35)+" "+(-nw*0.25)+" 0 q"+(-nw*0.08)+" "+(nh*0.3)+" "+(-nw*0.25)+" "+(nh*0.1)+"z",fill:"#f4a21a",stroke:"#c0392b","stroke-width":0.6},dg);
+  if(pol.d==="glitter"){for(var gi=0;gi<9;gi++)el("circle",{cx:(((gi*37)%10)/10-0.45)*nw,cy:ny+((gi*53)%10)/10*nh,r:0.8,fill:lite},dg)}
+ }
+ el("path",{d:"M"+(-nw/2+2)+" "+(ny+3)+" q"+(nw/2-2)+" -2 "+(nw-4)+" 0",fill:"none",stroke:col&&col.dark?"#fff":"#1d1a16","stroke-width":0.5},inner);
+ if(pol)el("path",{d:"M"+(-nw/4)+" "+(ny+4)+" v"+(nh*0.45),stroke:"#fff","stroke-width":1.2,opacity:0.7},inner);
  if(active&&!F.splint){el("path",{d:"M0 4 L0 "+(L-nh-6),fill:"none",stroke:"#a3271c","stroke-width":1,"stroke-dasharray":"4 3"},inner)}
  var p1=J[0];
  if(F.deco.tattoo){var ty=p1*0.5;el("path",{d:"M0 "+(ty-7)+" v14 M-5 "+(ty-3)+" h10 M-6 "+(ty+4)+" q6 6 12 0",fill:"none",stroke:"#1d1a16","stroke-width":1.2},inner);
@@ -320,6 +339,7 @@ var msgT=0;
 function say(t,bad){var m=$("msg");m.textContent=t;m.className=bad?"bad":"";clearTimeout(msgT);msgT=setTimeout(function(){m.textContent=""},2200)}
 
 function bars(){
+ if(checkProgress()){setTimeout(ui,0)}
  $("tok").textContent=Math.floor(S.tokens);$("day").textContent=S.day;$("swg").textContent=swagger();
  var hm=handMax();if(S.hand>hm)S.hand=hm;
  $("bHand").style.width=(100*S.hand/hm)+"%";$("tHand").textContent=Math.floor(S.hand)+"/"+hm;
@@ -344,10 +364,9 @@ function ui(){
  EXER.forEach(function(e){var b=document.createElement("button");var own=S.ex.indexOf(e.id)>=0;
   b.className="chip"+(S.sel.ex===e.id?" on":"")+(own?"":" lock");
   var why=own?"":lockReason(e),bal=e.f.length>1?Math.round(balance(e)*100):0;
-  b.textContent=own?e.name+(e.f.length>1&&bal<balNeed(e)*100?" "+bal+"%":""):e.name+" "+e.cost+"t"+(e.f.length>1&&!why.indexOf("Unlock")==0?" "+bal+"%":"");
+  b.textContent=own?e.name+(e.f.length>1&&bal<balNeed(e)*100?" "+bal+"%":""):e.name+" ("+unlText(e)+")";
   b.onclick=function(){if(own){S.sel.ex=e.id;S.sawWarn=false;if(e.f.length>1&&balance(e)<balNeed(e))say(balMsg(e),1);refresh()}
-   else if(why){say(why,1)}
-   else if(S.tokens>=e.cost){S.tokens-=e.cost;S.ex.push(e.id);S.sel.ex=e.id;say("Unlocked "+e.name+"!");refresh()}else say("Need "+e.cost+" tokens",1)};
+   else say(why,1)};
   ec.appendChild(b)});
  var wc=$("wChips");wc.innerHTML="";var c=cap();
  var shown=0;
@@ -453,7 +472,7 @@ function resolvePump(c,d){
   if(F.stam<cost){F.injury+=(6*Math.max(0.5,r)+3)*d;injured=true;F.stam=0}else F.stam-=cost;
   F.stam+=cost*sw*0.01;
   if(r>2){F.injury+=2*(r-2)*d;injured=true}
-  var capm=mpCap();if(F.mp>=capm)plateau=true;F.mp=Math.min(capm,F.mp+mpGain);F.pumpsToday++;
+  var capm=mpCap();if(F.mp>=capm)plateau=true;F.mp=Math.min(capm,F.mp+mpGain);F.pumpsToday++;if(full){if(!S.reps)S.reps={};S.reps[k]=(S.reps[k]||0)+1;if(k==="pinky"&&w.lb>=100)S.world=1}
   var stg=stage(F.injury);if(stg===1)seeInj("strain");if(stg===2)seeInj("climber");if(stg===3)seeInj("jammed");
   if(F.injury>=100&&!F.splint){F.splint=3;F.injury=100;say("POP. Jersey finger on the "+FINGERS[k].name+". The profundus tendon pulled off the tip. Splint 3 days.",1);seeInj("jersey");blip(80,1)}});
  var tok=0;
@@ -466,6 +485,7 @@ function resolvePump(c,d){
  if(streak>S.best.streak){S.best.streak=streak;if(tok>0){tok+=full?1:0;if(streak%5===0)extra.push("Record streak "+streak+"!")}}
  if(sprint)sprint.count++;
  S.pumpTotal=(S.pumpTotal||0)+1;last10+=tok;
+ if(full)S.fullTotal=(S.fullTotal||0)+1;
  if(S.pumpTotal%10===0){if(S.up.tenth>0){var tb=Math.max(1,Math.round(last10*0.1*S.up.tenth));tok+=tb;extra.push("10th pump bonus +"+tb)}last10=0}
  S.tokens+=tok;
  if(S.card&&S.card.ex===ex.id&&S.card.w===w.id&&full){S.cardDone++;
@@ -515,7 +535,7 @@ function trainerUI(){
 }
 
 /* ---------- shops ---------- */
-var TABS=[["chal","Challenges"],["boost","Boosts"],["gym","Gear"],["food","Nutrition"],["coach","Trainer"],["style","Style"],["rehab","Recovery"],["codex","Anatomy"]];
+var TABS=[["ach","Trophies"],["chal","Challenges"],["boost","Boosts"],["gym","Gear"],["food","Nutrition"],["coach","Trainer"],["style","Style"],["rehab","Recovery"],["codex","Anatomy"]];
 function shopUI(){
  var t=$("tabs");t.innerHTML="";
  TABS.forEach(function(x){var b=document.createElement("button");b.className="tab"+(S.tab===x[0]?" on":"");b.textContent=x[1];b.onclick=function(){S.tab=x[0];ui();save()};t.appendChild(b)});
@@ -539,11 +559,32 @@ function shopUI(){
    row(T.name,T.desc+" Hire "+T.hire+"t, then "+T.fee+"t a day.",cur?"Fire":T.hire+"t",cur||S.tokens>=T.hire,function(){if(cur){S.trainer=0;S.card=null;say("Trainer fired.")}else{S.tokens-=T.hire;S.trainer=T.lvl;S.card=null;S.cardDone=0;S.cardPaid=false;say(T.name+" hired.")}refresh()})});
  }
  if(S.tab==="style"){
-  var d=document.createElement("div");d.className="item";d.innerHTML="<div><small>Decorations go on the "+FINGERS[selF].name+" finger (first finger of the selected exercise). Swagger adds bonus tokens and stamina refunds.</small></div>";s.appendChild(d);
-  STYLE.forEach(function(it){var has=!!S.fingers[selF].deco[it.slot];
-   row(it.name,it.desc+" Swagger +"+it.sw,has?"Remove":it.cost+"t",has||S.tokens>=it.cost,function(){if(has){delete S.fingers[selF].deco[it.slot];say("Removed.")}else{S.tokens-=it.cost;S.fingers[selF].deco[it.slot]=1;say("Looking swole.")}refresh()})});
+  var pf=S.styleF||"index";
+  var pk=document.createElement("div");pk.className="item";var pkd=document.createElement("div");pkd.className="chips";
+  FORDER.forEach(function(k){var b=document.createElement("button");b.className="chip"+(pf===k?" on":"");b.textContent=FINGERS[k].name;b.onclick=function(){S.styleF=k;ui()};pkd.appendChild(b)});
+  pk.appendChild(pkd);s.appendChild(pk);
+  var Fp=S.fingers[pf];
+  var h4=document.createElement("div");h4.className="item";h4.innerHTML="<div>Nail Salon, "+FINGERS[pf].name+" nail<small>Pick a color and a design, then paint. Each painted nail adds swagger. Designs add one more.</small></div>";s.appendChild(h4);
+  var pc=S.pickC||"cherry",pd=S.pickD||"solid";
+  var cr=document.createElement("div");cr.className="chips";cr.style.padding="4px 2px";
+  COLORS.forEach(function(c){var b=document.createElement("button");b.className="chip"+(pc===c.id?" on":"");
+   b.innerHTML='<span style="display:inline-block;width:12px;height:12px;border:1px solid #1d1a16;background:'+c.hex+';vertical-align:-1px;margin-right:4px"></span>'+c.name;
+   b.onclick=function(){S.pickC=c.id;ui()};cr.appendChild(b)});s.appendChild(cr);
+  var dr=document.createElement("div");dr.className="chips";dr.style.padding="4px 2px";
+  DESIGNS.forEach(function(d2){var b=document.createElement("button");b.className="chip"+(pd===d2.id?" on":"");b.textContent=d2.name+(d2.cost?" +"+d2.cost+"t":"");
+   b.onclick=function(){S.pickD=d2.id;ui()};dr.appendChild(b)});s.appendChild(dr);
+  var pcost=15+desById(pd).cost;
+  row("Paint the "+FINGERS[pf].name+" nail",colById(pc).name+", "+desById(pd).name,pcost+"t",S.tokens>=pcost,function(){S.tokens-=pcost;Fp.deco.polish={c:pc,d:pd};say(FINGERS[pf].name+" nail painted "+colById(pc).name+".");refresh()});
+  if(Fp.deco.polish)row("Remove polish","Back to bare nail.","Free",true,function(){delete Fp.deco.polish;refresh()});
+  STYLE.forEach(function(it){if(it.slot==="polish")return;var has=!!Fp.deco[it.slot];
+   row(it.name+" on the "+FINGERS[pf].name,it.desc+" Swagger +"+it.sw,has?"Remove":it.cost+"t",has||S.tokens>=it.cost,function(){if(has){delete Fp.deco[it.slot];say("Removed.")}else{S.tokens-=it.cost;Fp.deco[it.slot]=1;say("Looking swole.")}refresh()})});
  }
  if(S.tab==="codex"){codexUI(s);}
+ if(S.tab==="ach"){
+  var ad=document.createElement("div");ad.className="item";ad.innerHTML="<div><small>Earned "+S.ach.length+" of "+ACH.length+". Each trophy pays tokens.</small></div>";s.appendChild(ad);
+  ACH.forEach(function(a){var got=S.ach.indexOf(a.id)>=0;var d=document.createElement("div");d.className="item";
+   d.innerHTML="<div>"+(got?a.name:"Locked trophy")+"<small>"+a.desc+"</small></div><b style='font-weight:normal;font-size:12px'>"+(got?"Earned":"+"+a.r+"t")+"</b>";s.appendChild(d)});
+ }
  if(S.tab==="chal"){
   var exs=exById(S.sel.ex),ws=wById(S.sel.w);
   var d0=document.createElement("div");d0.className="item";d0.innerHTML="<div><small>Challenges use your selected exercise ("+exs.name+") and weight ("+ws.name+"). Hold PUMP to lift, let go to lower. Stamina drains while you hold. Records are kept per exercise and weight.</small></div>";s.appendChild(d0);
@@ -756,6 +797,72 @@ function endChal(){
  S.tokens+=tok;say(msg);refresh();
 }
 
+/* ---------- nails, trophies, unlocks ---------- */
+var COLORS=[
+ {id:"cherry",name:"Cherry",hex:"#c0392b",dark:1},{id:"bubblegum",name:"Bubblegum",hex:"#f28cb1"},
+ {id:"ocean",name:"Ocean",hex:"#2e6fb7",dark:1},{id:"lime",name:"Green Thumb",hex:"#7cbf3a"},
+ {id:"grape",name:"Grape",hex:"#7b4fa0",dark:1},{id:"sunshine",name:"Sunshine",hex:"#f2c230"},
+ {id:"midnight",name:"Midnight",hex:"#1d1a16",dark:1},{id:"pearl",name:"Pearl",hex:"#efe6d6"},
+ {id:"gold",name:"Gold Foil",hex:"#c9a227"},{id:"chrome",name:"Chrome",hex:"#aab2b8"}
+];
+var DESIGNS=[{id:"solid",name:"Solid",cost:0},{id:"french",name:"French Tip",cost:10},{id:"dots",name:"Polka Dots",cost:15},
+ {id:"stripes",name:"Racing Stripes",cost:15},{id:"checker",name:"Checkered Flag",cost:25},{id:"glitter",name:"Glitter",cost:30},{id:"flames",name:"Hot Rod Flames",cost:40}];
+function colById(id){for(var i=0;i<COLORS.length;i++)if(COLORS[i].id===id)return COLORS[i];return COLORS[0]}
+function desById(id){for(var i=0;i<DESIGNS.length;i++)if(DESIGNS[i].id===id)return DESIGNS[i];return DESIGNS[0]}
+function mp(k){return S.fingers[k].mp}
+function has(id){return S.ex.indexOf(id)>=0}
+function reps(k){return (S.reps||{})[k]||0}
+function painted(){return FORDER.filter(function(k){var p=S.fingers[k].deco.polish;return p&&p!==1})}
+var ACH=[
+ {id:"i1",name:"Point Taken",desc:"Index growth reaches 20.",r:10,t:function(){return mp("index")>=20}},
+ {id:"i2",name:"This Guy Isn't Real",desc:"Index growth 80. Your point of disbelief now carries weight.",r:40,t:function(){return mp("index")>=80}},
+ {id:"i3",name:"Not In My House",desc:"Index growth 160. Wag it at anyone who tries.",r:80,t:function(){return mp("index")>=160}},
+ {id:"i4",name:"Raise a Glass and Point",desc:"Index growth 320. The classic toast point.",r:160,t:function(){return mp("index")>=320}},
+ {id:"i5",name:"Accuser in Chief",desc:"200 full Index reps.",r:100,t:function(){return reps("index")>=200}},
+ {id:"m1",name:"Bird Watcher",desc:"Unlock the Middle finger.",r:20,t:function(){return has("middle")}},
+ {id:"m2",name:"Give 'Em the Bird",desc:"Middle growth 80.",r:40,t:function(){return mp("middle")>=80}},
+ {id:"m3",name:"Soar Like an Eagle",desc:"Middle growth 160.",r:80,t:function(){return mp("middle")>=160}},
+ {id:"m4",name:"Certified Bird Dealer",desc:"Middle growth 320. Licensed to flip.",r:160,t:function(){return mp("middle")>=320}},
+ {id:"m5",name:"Flip Mode",desc:"100 full Middle reps.",r:60,t:function(){return reps("middle")>=100}},
+ {id:"c1",name:"Peace Sign Ready",desc:"Unlock Index + Middle together.",r:40,t:function(){return has("im")}},
+ {id:"r1",name:"Engaged",desc:"Unlock the Ring finger.",r:40,t:function(){return has("ring")}},
+ {id:"r2",name:"Bling Ready",desc:"Put a ring on any finger.",r:20,t:function(){return FORDER.some(function(k){return S.fingers[k].deco.ring})}},
+ {id:"r3",name:"Size Thirteen",desc:"Ring growth 160. You know what they say about big ring sizes.",r:100,t:function(){return mp("ring")>=160}},
+ {id:"r4",name:"Weakest Link No More",desc:"Ring growth 320.",r:200,t:function(){return mp("ring")>=320}},
+ {id:"p1",name:"Pinky Swear",desc:"Unlock the Pinky.",r:60,t:function(){return has("pinky")}},
+ {id:"p2",name:"Tea Time Titan",desc:"100 full Pinky reps, pinky out.",r:80,t:function(){return reps("pinky")>=100}},
+ {id:"p3",name:"A Place to Stand",desc:"Pinky growth 200. Give it a lever and it moves things.",r:150,t:function(){return mp("pinky")>=200}},
+ {id:"p4",name:"Move the World",desc:"Full rep with the Pinky on 100 lb or more.",r:400,t:function(){return S.world}},
+ {id:"t1",name:"Thumbs Up",desc:"Unlock the Thumb.",r:80,t:function(){return has("thumb")}},
+ {id:"t2",name:"Hitchhiker",desc:"50 full Thumb reps.",r:80,t:function(){return reps("thumb")>=50}},
+ {id:"t3",name:"Rule of Thumb",desc:"Thumb growth 160.",r:120,t:function(){return mp("thumb")>=160}},
+ {id:"t4",name:"Thumb War Champion",desc:"Thumb growth 320.",r:250,t:function(){return mp("thumb")>=320}},
+ {id:"t5",name:"Green Thumb",desc:"Paint the Thumb nail Green Thumb.",r:30,t:function(){var p=S.fingers.thumb.deco.polish;return p&&p.c==="lime"}},
+ {id:"n1",name:"First Coat",desc:"Paint one nail.",r:10,t:function(){return painted().length>=1}},
+ {id:"n2",name:"Full Manicure",desc:"All five nails painted.",r:80,t:function(){return painted().length===5}},
+ {id:"n3",name:"Rainbow Hand",desc:"Five nails, five different colors.",r:120,t:function(){var c={};painted().forEach(function(k){c[S.fingers[k].deco.polish.c]=1});return Object.keys(c).length===5}},
+ {id:"n4",name:"Matching Set",desc:"All five nails the same color and design.",r:100,t:function(){var p=painted();if(p.length<5)return false;var a=S.fingers[p[0]].deco.polish;return p.every(function(k){var b=S.fingers[k].deco.polish;return b.c===a.c&&b.d===a.d})}},
+ {id:"n5",name:"Hot Rod Hand",desc:"Flames on all five nails.",r:150,t:function(){var p=painted();return p.length===5&&p.every(function(k){return S.fingers[k].deco.polish.d==="flames"})}},
+ {id:"g1",name:"Rep Machine",desc:"100 full reps in total.",r:40,t:function(){return (S.fullTotal||0)>=100}},
+ {id:"g2",name:"Thousand Pumps",desc:"1000 pumps in total.",r:200,t:function(){return (S.pumpTotal||0)>=1000}},
+ {id:"g3",name:"Streak Freak",desc:"Best streak of 50.",r:100,t:function(){return S.best.streak>=50}},
+ {id:"g4",name:"Hand Level 5",desc:"Reach Hand Level 5.",r:150,t:function(){return (S.lvl||1)>=5}},
+ {id:"g5",name:"Jersey Finger Club",desc:"Break a finger. Ouch.",r:25,t:function(){return S.seen&&S.seen.indexOf("jersey")>=0}},
+ {id:"g6",name:"Ironclad Grip",desc:"Unlock the Spring Gripper.",r:300,t:function(){return has("grip")}},
+ {id:"g7",name:"Fingertip Legend",desc:"Unlock Fingertip Push-ups.",r:800,t:function(){return has("push")}}
+];
+var toastQ=[],toastOn=false;
+function toast(t,sub){toastQ.push([t,sub]);if(!toastOn)nextToast()}
+function nextToast(){var q=toastQ.shift(),el2=$("toast");if(!q){toastOn=false;el2.style.display="none";return}
+ toastOn=true;el2.innerHTML=q[0]+(q[1]?"<small>"+q[1]+"</small>":"");el2.style.display="block";blip(700,0);setTimeout(nextToast,2600)}
+function checkProgress(){
+ if(!S||!S.ach)return false;var changed=false;
+ EXER.forEach(function(e){if(!has(e.id)&&unlMet(e)){S.ex.push(e.id);changed=true;toast("Unlocked: "+e.name,"A new exercise is ready.")}});
+ ACH.forEach(function(a){if(S.ach.indexOf(a.id)<0){var ok=false;try{ok=!!a.t()}catch(x){}
+  if(ok){S.ach.push(a.id);S.tokens+=a.r;changed=true;toast("Trophy: "+a.name,a.desc+" +"+a.r+" tokens")}}});
+ if(changed)save();return changed;
+}
+
 /* ---------- day cycle ---------- */
 function sleep(quiet){
  var notes=[];
@@ -775,7 +882,7 @@ function sleep(quiet){
  pb.addEventListener("contextmenu",function(e){e.preventDefault()});})();
 $("sleep").addEventListener("click",function(){sleep()});
 load();
-if(!S.up)S.up={};if(!S.lvl)S.lvl=1;if(!S.best)S.best={streak:0,sprint:0};
+if(!S.up)S.up={};if(!S.ach)S.ach=[];if(!S.reps)S.reps={};if(!S.lvl)S.lvl=1;if(!S.best)S.best={streak:0,sprint:0};
 FORDER.forEach(function(k){if(S.fingers[k].stam>fingerMax(k))S.fingers[k].stam=fingerMax(k)});
 refresh();
 })();
