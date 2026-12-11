@@ -58,7 +58,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 <body>
 <h1>Finger Lifting Champion</h1>
 <div class="sub">Plate IV. The Digital Musculature Under Load</div>
-<div class="top"><div>Tokens <b id="tok">0</b></div><div>Day <b id="day">1</b></div><div>Swagger <b id="swg">0</b></div></div>
+<div class="top"><div>Tokens <b id="tok">0</b></div><div>Day <b id="day">1</b></div><div>Level <b id="lvl">1</b></div><div>Swagger <b id="swg">0</b></div></div>
 
 <svg id="stage" viewBox="0 0 360 300" xmlns="http://www.w3.org/2000/svg">
 <defs>
@@ -73,6 +73,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 <div class="bars">
 <div class="bar"><span>Hand stamina</span><div class="track"><div class="fill" id="bHand"></div></div><em id="tHand"></em></div>
 <div class="bar"><span id="lFin">Finger stamina</span><div class="track"><div class="fill" id="bFin"></div></div><em id="tFin"></em></div>
+<div class="bar"><span id="lGro">Growth</span><div class="track"><div class="fill" id="bGro"></div></div><em id="tGro"></em></div>
 <div class="bar"><span id="lInj">Injury</span><div class="track"><div class="fill inj" id="bInj"></div></div><em id="tInj"></em></div>
 </div>
 
@@ -157,6 +158,8 @@ function load(){try{var r=localStorage.getItem("flc_save_v1");if(r){S=JSON.parse
 function save(){try{localStorage.setItem("flc_save_v1",JSON.stringify(S))}catch(e){}}
 
 function strength(k){return 4+Math.sqrt(S.fingers[k].mp)*1.2}
+function mpCap(){return Math.round(40*Math.pow(2,(S.lvl||1)-1))}
+function lvlCost(){return Math.round(30*Math.pow(1.6,(S.lvl||1)-1))}
 function stage(inj){return inj>=100?4:inj>=75?3:inj>=50?2:inj>=25?1:0}
 var STAGES=["Healthy","Tendon strain","A2 pulley strain","Ligament sprain","Jersey finger"];
 function fingerMax(k){var F=S.fingers[k];var m=40+Math.sqrt(F.mp)*2;if(S.diet)m*=1.3;if(stage(F.injury)>=1)m*=0.85;return Math.round(m)}
@@ -316,6 +319,9 @@ function bars(){
  $("lFin").textContent=FINGERS[lowest].name+" stamina";
  $("bFin").style.width=Math.max(0,100*F.stam/fm)+"%";$("tFin").textContent=Math.floor(Math.max(0,F.stam))+"/"+fm;
  var worst=lowest,wi=-1;ex.f.forEach(function(f){if(S.fingers[f].injury>wi){wi=S.fingers[f].injury;worst=f}});
+ var gF=S.fingers[lowest],cm=mpCap();
+ $("lvl").textContent=S.lvl||1;$("lGro").textContent=FINGERS[lowest].name+" growth";
+ $("bGro").style.width=Math.min(100,100*gF.mp/cm)+"%";$("tGro").textContent=gF.mp>=cm?"Plateau":Math.floor(gF.mp)+"/"+cm;
  var Fi=S.fingers[worst];
  $("lInj").textContent=FINGERS[worst].name+" injury";
  $("bInj").style.width=Math.min(100,Fi.injury)+"%";
@@ -412,17 +418,18 @@ function resolvePump(c,d){
  if(full)mpGain*=1.2;
  if(S.trainer>=1&&S.card&&S.card.ex===ex.id&&S.card.w===w.id&&S.cardDone<S.card.reps)mpGain*=1+0.15*S.trainer;
  if(exhausted)mpGain*=1.4;
- var injured=false;
+ var injured=false,plateau=false;
  ex.f.forEach(function(k){var F=S.fingers[k];
   if(F.stam<cost){F.injury+=(6*Math.max(0.5,r)+3)*d;injured=true;F.stam=0}else F.stam-=cost;
   F.stam+=cost*sw*0.01;
   if(r>2){F.injury+=2*(r-2)*d;injured=true}
-  F.mp+=mpGain;F.pumpsToday++;
+  var capm=mpCap();if(F.mp>=capm)plateau=true;F.mp=Math.min(capm,F.mp+mpGain);F.pumpsToday++;
   var stg=stage(F.injury);if(stg===1)seeInj("strain");if(stg===2)seeInj("climber");if(stg===3)seeInj("jammed");
   if(F.injury>=100&&!F.splint){F.splint=3;F.injury=100;say("POP. Jersey finger on the "+FINGERS[k].name+". The profundus tendon pulled off the tip. Splint 3 days.",1);seeInj("jersey");blip(80,1)}});
  var tok=0;
  if(w.lb<exStrength(ex)*0.15&&w.lb<1){say("Too light! No token.",1)}
  else{tok=(1+Math.floor(w.lb/10))*ex.f.length;if(Math.random()<sw*0.03)tok+=1;tok*=full?1:d*0.7}
+
  lastGood=now;streak++;
  var extra=[full?"Full rep":"Partial rep "+Math.round(d*100)+"%"];
  tok=tok*multNow();
@@ -433,6 +440,7 @@ function resolvePump(c,d){
  S.tokens+=tok;
  if(S.card&&S.card.ex===ex.id&&S.card.w===w.id&&full){S.cardDone++;
   if(S.cardDone>=S.card.reps&&!S.cardPaid){S.cardPaid=true;var bonus=S.card.reps*S.trainer*2;S.tokens+=bonus;extra.push("Workout card complete +"+bonus)}}
+ if(plateau)extra.push("Plateau. Level up your hand in Boosts to keep growing");
  if(injured)say("+"+fmtT(tok)+". "+extra[0]+". Ouch. That one hurt.",1);
  else say("+"+fmtT(tok)+". "+extra.join(". "),!full);
  blip(injured?140:full?380+Math.random()*40:260,injured);
@@ -506,6 +514,8 @@ function shopUI(){
  }
  if(S.tab==="codex"){codexUI(s);}
  if(S.tab==="boost"){
+  var lc=lvlCost(),L=S.lvl||1;
+  row("Hand Level "+L+" to "+(L+1),"Raises the growth cap from "+mpCap()+" to "+(mpCap()*2)+" muscle on every finger. Each level costs 60 percent more.",lc+"t",S.tokens>=lc,function(){S.tokens-=lc;S.lvl=L+1;say("Hand Level "+S.lvl+"! Growth cap raised.");blip(620,0);refresh()});
   UPS.forEach(function(u){var lv=S.up[u.id]||0,max=lv>=u.costs.length,c=max?0:u.costs[lv];
    row(u.name+" Lv "+lv,u.desc,max?"Maxed":c+"t",!max&&S.tokens>=c,function(){S.tokens-=c;S.up[u.id]=lv+1;say(u.name+" level "+(lv+1));refresh()})});
  }
@@ -638,7 +648,7 @@ function sleep(quiet){
  pb.addEventListener("contextmenu",function(e){e.preventDefault()});})();
 $("sleep").addEventListener("click",function(){sleep()});
 load();
-if(!S.up)S.up={};if(!S.best)S.best={streak:0,sprint:0};
+if(!S.up)S.up={};if(!S.lvl)S.lvl=1;if(!S.best)S.best={streak:0,sprint:0};
 FORDER.forEach(function(k){if(S.fingers[k].stam>fingerMax(k))S.fingers[k].stam=fingerMax(k)});
 refresh();
 })();
