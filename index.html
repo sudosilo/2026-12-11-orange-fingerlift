@@ -28,6 +28,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 .chip.lock{border-style:dashed;color:var(--soft)}
 .chip:disabled{opacity:.4}
 #pump{width:100%;margin:10px 0 4px;padding:18px;font:bold 22px Georgia,serif;letter-spacing:3px;background:#fff;color:var(--ink);border:2.5px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
+#pump{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #pump:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 #msg{min-height:20px;text-align:center;font-size:14px;font-style:italic;margin:4px 0}
 #msg.bad{color:var(--red)}
@@ -81,6 +82,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 <div class="chips" id="wChips"></div>
 
 <button id="pump">PUMP</button>
+<div class="sub">Press and hold to curl. Release at FULL for full tokens.</div>
 <div class="hud"><span>Streak <b id="stk">0</b> <i id="mult">x1.0</i></span><span>Best <b id="bstk">0</b></span><button id="sprint">Sprint 15s</button></div>
 <div id="msg"></div>
 
@@ -351,51 +353,91 @@ function blip(f,bad){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioC
  o.type=bad?"sawtooth":"triangle";o.frequency.setValueAtTime(f,AC.currentTime);o.frequency.exponentialRampToValueAtTime(f*0.6,AC.currentTime+0.12);
  g.gain.setValueAtTime(0.08,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+0.15);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+0.16)}catch(e){}}
 
-function pump(){
- var now=performance.now();if(now-lastPump<260)return;lastPump=now;
+var hold=null;
+function canStart(){
  var ex=exById(S.sel.ex),w=wById(S.sel.w);
- if(w.lb>cap()){say("The "+curString().name+" would snap. Upgrade your string.",1);return}
+ if(w.lb>cap()){say("The "+curString().name+" would snap. Upgrade your string.",1);return null}
  for(var i=0;i<ex.f.length;i++){var F=S.fingers[ex.f[i]];
-  if(F.splint){say(FINGERS[ex.f[i]].name+" is in a splint.",1);blip(120,1);return}
-  if(ex.f.length>1&&stage(F.injury)>=3){say("Sprained "+FINGERS[ex.f[i]].name+" cannot do combos.",1);blip(120,1);return}}
+  if(F.splint){say(FINGERS[ex.f[i]].name+" is in a splint.",1);blip(120,1);return null}
+  if(ex.f.length>1&&stage(F.injury)>=3){say("Sprained "+FINGERS[ex.f[i]].name+" cannot do combos.",1);blip(120,1);return null}}
  var cost=pumpCost(ex,w);
  var handCost=cost*ex.f.length*(ex.hand?0.6:1);
- if(S.hand<handCost){say("Hand is cooked. Time to sleep.",1);blip(110,1);return}
+ if(S.hand<handCost*0.3){say("Hand is cooked. Let it recharge or sleep.",1);blip(110,1);return null}
  var exhausted=ex.f.some(function(k){return S.fingers[k].stam<cost});
- var r=load_lb(ex,w)/exStrength(ex);
- if(exhausted&&!S.sawWarn){S.sawWarn=true;say("Finger is spent. Pump again to push through and risk injury.",1);blip(160,1);return}
+ if(exhausted&&!S.sawWarn){S.sawWarn=true;say("Finger is spent. Press again to push through and risk injury.",1);blip(160,1);return null}
+ return {ex:ex,w:w,cost:cost,handCost:handCost,exhausted:exhausted,r:load_lb(ex,w)/exStrength(ex)};
+}
+function pressStart(e){
+ if(e){e.preventDefault()}
+ if(hold)return;
+ var c=canStart();if(!c)return;
+ if(anim){cancelAnimationFrame(anim);anim=null}
+ c.t0=performance.now();c.depth=0;c.full=650+350*Math.min(c.r,2);
+ if(c.t0-lastGood>1500)streak=0;
+ hold=c;
+ var ks=c.ex.hand?FORDER:c.ex.f,buzzed=false;
+ function step(t){if(!hold)return;
+  var d=Math.min(1,(t-hold.t0)/hold.full);hold.depth=d;
+  ks.forEach(function(k){if(!S.fingers[k].splint)flex[k]=1-0.45*d});render();
+  var pb=$("pump");pb.style.background="linear-gradient(to right,#e3d6b8 "+(d*100)+"%,#fff "+(d*100)+"%)";
+  pb.textContent=d>=1?"FULL":Math.round(d*100)+"%";
+  if(d>=1&&!buzzed){buzzed=true;blip(520,0);if(navigator.vibrate)try{navigator.vibrate(25)}catch(x){}}
+  anim=requestAnimationFrame(step)}
+ anim=requestAnimationFrame(step);
+}
+function pressEnd(e){
+ if(e){e.preventDefault()}
+ if(!hold)return;
+ var c=hold;hold=null;if(anim){cancelAnimationFrame(anim);anim=null}
+ var pb=$("pump");pb.style.background="";pb.textContent="PUMP";
+ var d=c.depth;
+ releaseAnim(c.ex,d);
+ if(d<0.15){say("Barely moved it. No rep.",1);return}
+ resolvePump(c,d);
+}
+function releaseAnim(ex,d){
+ var ks=ex.hand?FORDER:ex.f,t0=performance.now();
+ function step(t){var p=Math.min(1,(t-t0)/220);var cur=d*(1-p);
+  ks.forEach(function(k){if(!S.fingers[k].splint)flex[k]=1-0.45*cur});render();
+  if(p<1)anim=requestAnimationFrame(step);else anim=null}
+ anim=requestAnimationFrame(step);
+}
+function resolvePump(c,d){
+ var now=performance.now();
+ var ex=c.ex,w=c.w,cost=c.cost*(0.3+0.7*d),handCost=c.handCost*(0.3+0.7*d),r=c.r,exhausted=c.exhausted;
+ var full=d>=0.98;
  var sw=swagger();
- S.hand-=handCost;
- var mpGain=(load_lb(ex,w)/5)*(S.shake?1.5:1)/ex.f.length*(1+0.01*(S.codex||[]).length);
+ S.hand=Math.max(0,S.hand-handCost);
+ var mpGain=(load_lb(ex,w)/5)*(S.shake?1.5:1)/ex.f.length*(1+0.01*(S.codex||[]).length)*d;
+ if(full)mpGain*=1.2;
  if(S.trainer>=1&&S.card&&S.card.ex===ex.id&&S.card.w===w.id&&S.cardDone<S.card.reps)mpGain*=1+0.15*S.trainer;
  if(exhausted)mpGain*=1.4;
  var injured=false;
  ex.f.forEach(function(k){var F=S.fingers[k];
-  if(F.stam<cost){F.injury+=6*Math.max(0.5,r)+3;injured=true;F.stam=0}else F.stam-=cost;
+  if(F.stam<cost){F.injury+=(6*Math.max(0.5,r)+3)*d;injured=true;F.stam=0}else F.stam-=cost;
   F.stam+=cost*sw*0.01;
-  if(r>2){F.injury+=2*(r-2);injured=true}
+  if(r>2){F.injury+=2*(r-2)*d;injured=true}
   F.mp+=mpGain;F.pumpsToday++;
   var stg=stage(F.injury);if(stg===1)seeInj("strain");if(stg===2)seeInj("climber");if(stg===3)seeInj("jammed");
   if(F.injury>=100&&!F.splint){F.splint=3;F.injury=100;say("POP. Jersey finger on the "+FINGERS[k].name+". The profundus tendon pulled off the tip. Splint 3 days.",1);seeInj("jersey");blip(80,1)}});
  var tok=0;
  if(w.lb<exStrength(ex)*0.15&&w.lb<1){say("Too light! No token.",1)}
- else{tok=(1+Math.floor(w.lb/10))*ex.f.length;if(Math.random()<sw*0.03)tok+=1}
- if(now-lastGood>1500)streak=0;lastGood=now;streak++;
- var extra=[];
+ else{tok=(1+Math.floor(w.lb/10))*ex.f.length;if(Math.random()<sw*0.03)tok+=1;tok*=full?1:d*0.7}
+ lastGood=now;streak++;
+ var extra=[full?"Full rep":"Partial rep "+Math.round(d*100)+"%"];
  tok=tok*multNow();
- if(streak>S.best.streak){S.best.streak=streak;if(tok>0){tok+=1;if(streak%5===0)extra.push("Record streak "+streak+"!")}}
+ if(streak>S.best.streak){S.best.streak=streak;if(tok>0){tok+=full?1:0;if(streak%5===0)extra.push("Record streak "+streak+"!")}}
  if(sprint)sprint.count++;
  S.pumpTotal=(S.pumpTotal||0)+1;last10+=tok;
  if(S.pumpTotal%10===0){if(S.up.tenth>0){var tb=Math.max(1,Math.round(last10*0.1*S.up.tenth));tok+=tb;extra.push("10th pump bonus +"+tb)}last10=0}
  S.tokens+=tok;
- if(S.card&&S.card.ex===ex.id&&S.card.w===w.id){S.cardDone++;
-  if(S.cardDone>=S.card.reps&&!S.cardPaid){S.cardPaid=true;var bonus=S.card.reps*S.trainer*2;S.tokens+=bonus;say("Workout card complete! Trainer bonus +"+bonus);}}
- if(extra.length&&!injured)say("+"+fmtT(tok)+". "+extra.join(". "));
- else if(tok>0&&!injured)say("+"+fmtT(tok)+" token"+(tok===1?"":"s"));
- else if(injured&&tok>0)say("+"+fmtT(tok)+". Ouch. That one hurt.",1);
- blip(injured?140:330+Math.random()*60,injured);
- if(navigator.vibrate)try{navigator.vibrate(injured?60:15)}catch(e){}
- animate(ex);bars();save();
+ if(S.card&&S.card.ex===ex.id&&S.card.w===w.id&&full){S.cardDone++;
+  if(S.cardDone>=S.card.reps&&!S.cardPaid){S.cardPaid=true;var bonus=S.card.reps*S.trainer*2;S.tokens+=bonus;extra.push("Workout card complete +"+bonus)}}
+ if(injured)say("+"+fmtT(tok)+". "+extra[0]+". Ouch. That one hurt.",1);
+ else say("+"+fmtT(tok)+". "+extra.join(". "),!full);
+ blip(injured?140:full?380+Math.random()*40:260,injured);
+ if(navigator.vibrate)try{navigator.vibrate(injured?60:15)}catch(x){}
+ bars();save();
 }
 function curString(){var best=STRINGS[0];S.strings.forEach(function(id){STRINGS.forEach(function(s){if(s.id===id&&s.cap>=best.cap)best=s})});return best}
 
@@ -590,7 +632,10 @@ function sleep(quiet){
  refresh();say("Day "+S.day+". "+(notes.join(" ")||"Fingers refreshed."));
 }
 
-$("pump").addEventListener("click",pump);
+(function(){var pb=$("pump");
+ pb.addEventListener("pointerdown",function(e){try{pb.setPointerCapture(e.pointerId)}catch(x){}pressStart(e)});
+ pb.addEventListener("pointerup",pressEnd);pb.addEventListener("pointercancel",pressEnd);
+ pb.addEventListener("contextmenu",function(e){e.preventDefault()});})();
 $("sleep").addEventListener("click",function(){sleep()});
 load();
 if(!S.up)S.up={};if(!S.best)S.best={streak:0,sprint:0};
