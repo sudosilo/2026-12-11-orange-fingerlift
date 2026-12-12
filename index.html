@@ -308,6 +308,7 @@ function drawFinger(g,k,active){
 var palmNode=null,palmFrame=0;
 function render(force){
  while(scene.firstChild)scene.removeChild(scene.firstChild);
+ if(contest){drawArena();return}
  el("rect",{x:0,y:286,width:360,height:14,fill:"url(#floor)"},scene);
  el("line",{x1:0,y1:286,x2:360,y2:286,stroke:"#1d1a16","stroke-width":1.5},scene);
  var ex=exById(S.sel.ex),w=wById(S.sel.w);
@@ -351,7 +352,6 @@ function render(force){
  el("text",{x:4,y:61,"font-size":7.5,"font-style":"italic","font-family":"Georgia",fill:"#6b6355"},scene).textContent="Pumpicus";}
  if(anyDeco("ring")){el("text",{x:4,y:200,"font-size":8.5,"font-style":"italic","font-family":"Georgia",fill:"#1d1a16"},scene).textContent="Annulus Bling"}
  if(ly("labels")&&!chal&&!contest)drawLabels();
- if(contest)drawContest();
  if(chal)drawGauge();
 }
 function anyDeco(slot){return FORDER.some(function(k){return S.fingers[k].deco[slot]})}
@@ -631,13 +631,9 @@ function shopUI(){
   var d0=document.createElement("div");d0.className="item";d0.innerHTML="<div><small>Challenges use your selected exercise ("+exs.name+") and weight ("+ws.name+"). Hold PUMP to lift, let go to lower. Stamina drains while you hold. Records are kept per exercise and weight.</small></div>";s.appendChild(d0);
   CHAL.forEach(function(c){var rec=(S.rec||{})[recKey(c.id)]||0;
    row(c.name,c.desc+" Record "+rec.toFixed(1)+"s.",chal?"Running":"Start",!chal,function(){startChal(c.id)})});
-  var hp=document.createElement("div");hp.className="item";hp.innerHTML="<div>Pointing Contests<small>Six seconds. Every tap is a point. Index strength sets how hard each point lands, and faster taps hit harder. Beat a rival to face the next.</small></div>";s.appendChild(hp);
-  var pp=document.createElement("div");pp.className="item";pp.innerHTML="<div>Your pose<small>Poses work like rock paper scissors. Each pose beats two others and loses to two. The winning side hits harder. Every rival has favorite poses.</small></div>";s.appendChild(pp);
-  var pc2=document.createElement("div");pc2.className="chips";pc2.style.padding="4px 2px";
-  POSES.forEach(function(po){var b=document.createElement("button");b.className="chip"+((S.pose||"disbelief")===po.id?" on":"");b.textContent=po.name;
-   b.onclick=function(){S.pose=po.id;say(po.name+". "+po.desc);ui();save()};pc2.appendChild(b)});s.appendChild(pc2);
+  var hp=document.createElement("div");hp.className="item";hp.innerHTML="<div>Pointing Contests vs NPCs<small>Best of three rounds. Before each round you and the NPC both throw a pose, rock paper scissors style. Then tap PUMP as fast as you can. Every NPC has its own strength, speed, stamina and a habit for picking poses. Read the habit and counter it.</small></div>";s.appendChild(hp);
   RIVALS.forEach(function(r,i){var beat=(S.beat||{})[r.id],open=i===0||(S.beat||{})[RIVALS[i-1].id];
-   row(r.name+(beat?" (beaten)":""),open?r.note+" Favors "+r.fav.map(function(f){return poseById(f).name}).join(" and ")+".":"Beat "+RIVALS[i-1].name+" first.",open?"Point":"Locked",open&&!chal&&!contest,function(){startContest(r.id)})});
+   row(r.name+(beat?" (beaten)":""),open?r.note+" Habit: "+r.tell:"Beat "+RIVALS[i-1].name+" first.",open?"Point":"Locked",open&&!chal&&!contest,function(){startContest(r.id)})});
  }
  if(S.tab==="boost"){
   var lc=lvlCost(),L=S.lvl||1;
@@ -990,7 +986,7 @@ function openSheet(title,note,build){var sh=$("sheet");sh.innerHTML="";var x=doc
  build(sh);sh.style.display="block";$("sheetBg").style.display="block";sheetRe=function(){openSheet(title,note,build)}}
 var sheetRe=null;
 function closeSheet(){$("sheet").style.display="none";$("sheetBg").style.display="none";sheetRe=null}
-$("sheetBg").onclick=closeSheet;
+$("sheetBg").onclick=function(){if(contest&&contest.phase==="pick")return;closeSheet()};
 function srow(sh,name,desc,label,can,fn){var d=document.createElement("div");d.className="item";var a=document.createElement("div");a.innerHTML=name+"<small>"+desc+"</small>";
  var b=document.createElement("button");b.textContent=label;b.disabled=!can;b.onclick=function(){fn();refresh();if(sheetRe)sheetRe()};d.appendChild(a);d.appendChild(b);sh.appendChild(d)}
 function stat(sh,t){var d=document.createElement("div");d.className="stat";d.textContent=t;sh.appendChild(d)}
@@ -1109,48 +1105,92 @@ var POSES=[
 function poseById(id){for(var i=0;i<POSES.length;i++)if(POSES[i].id===id)return POSES[i];return POSES[2]}
 function poseEdge(a,b){var ia=POSES.indexOf(a),ib=POSES.indexOf(b);if(ia===ib)return 0;var d=(ib-ia+5)%5;return d<=2?1:-1}
 var POSE_WHY={"creation>mirror":"Divine reach outranks mortal accusation.","creation>disbelief":"Hard to doubt a miracle.","mirror>disbelief":"You cannot doubt your own reflection.","mirror>wag":"The wag just wags back at itself.","disbelief>wag":"You don't believe their house exists.","disbelief>guns":"Nobody is scared of imaginary bullets.","wag>guns":"Not in my house, and no guns either.","wag>creation":"Not even you, sir.","guns>creation":"Pew. The ceiling has holes now.","guns>mirror":"Shoot first, ask which one is real later."};
-function poseWhy(a,b){return POSE_WHY[a.id+">"+b.id]||POSE_WHY[b.id+">"+a.id]||"Even match."}
+function poseWhy(a,b){if(a===b)return "Mirror match. Nobody blinks.";return POSE_WHY[a.id+">"+b.id]||POSE_WHY[b.id+">"+a.id]||"Even match."}
 var RIVALS=[
- {id:"r1",name:"Darlene K., 63",note:"Case 7. Crossing guard for 31 years. Points at traffic professionally. Has never been ignored.",rate:20,reward:40,fav:["disbelief","wag"]},
- {id:"r2",name:"Brent V., 29",note:"Case 12. Fantasy league commissioner. Points at screens and blames them.",rate:45,reward:90,fav:["guns","mirror"]},
- {id:"r3",name:"Prof. Ingrid M., 55",note:"Case 19. Has pointed at a whiteboard every weekday since 1994. Laser pointers are beneath her.",rate:80,reward:200,fav:["creation","disbelief"]},
- {id:"r4",name:"Referee Duane T., 47",note:"Case 21. Thirty years of pointing at the spot of the foul. Finger is registered with the league.",rate:115,reward:350,fav:["wag","guns"]},
- {id:"r5",name:"The Accuser",note:"Case 23. Age and identity unknown. Witnesses describe only the finger.",rate:150,reward:600,fav:["mirror","creation","wag"]}
+ {id:"r1",name:"Darlene K., 63",note:"Case 7. Crossing guard for 31 years. Points at traffic professionally. Has never been ignored.",rate:20,tps:4.2,stam:40,reward:40,fav:["disbelief","wag"],ai:"fav",tell:"sticks to The Disbelief or The Finger Wag, every time."},
+ {id:"r2",name:"Brent V., 29",note:"Case 12. Fantasy league commissioner. Points at screens and blames them.",rate:45,tps:5.4,stam:45,reward:90,fav:["guns","mirror"],ai:"copy",tell:"copies whatever you threw last round."},
+ {id:"r3",name:"Prof. Ingrid M., 55",note:"Case 19. Has pointed at a whiteboard every weekday since 1994. Laser pointers are beneath her.",rate:80,tps:6,stam:55,reward:200,fav:["creation","disbelief"],ai:"counter",tell:"studies your last pose and throws something that beats it."},
+ {id:"r4",name:"Referee Duane T., 47",note:"Case 21. Thirty years of pointing at the spot of the foul. Finger is registered with the league.",rate:115,tps:6.6,stam:60,reward:350,fav:["wag","guns"],ai:"random",tell:"completely unpredictable. Calls it as he sees it."},
+ {id:"r5",name:"The Accuser",note:"Case 23. Age and identity unknown. Witnesses describe only the finger.",rate:150,tps:7.4,stam:70,reward:600,fav:["mirror","creation","wag"],ai:"read",tell:"remembers every pose you have ever thrown and counters your favorite."}
 ];
 var contest=null;
+function beatersOf(p){return POSES.filter(function(q){return poseEdge(q,p)>0})}
+function npcPick(c){var r=c.r,last=c.hist.length?poseById(c.hist[c.hist.length-1]):null,rnd=function(a){return a[Math.floor(Math.random()*a.length)]};
+ if(r.ai==="fav")return poseById(rnd(r.fav));
+ if(r.ai==="copy")return last||poseById(rnd(r.fav));
+ if(r.ai==="counter")return last?rnd(beatersOf(last)):poseById(rnd(r.fav));
+ if(r.ai==="random")return rnd(POSES);
+ var cnt={};(S.poseHist||[]).concat(c.hist).forEach(function(id){cnt[id]=(cnt[id]||0)+1});var top=null,tn=0;for(var k in cnt)if(cnt[k]>tn){tn=cnt[k];top=k}
+ return top?rnd(beatersOf(poseById(top))):poseById(rnd(r.fav))}
 function startContest(id){var r=RIVALS.filter(function(x){return x.id===id})[0];
  if(S.fingers.index.splint){say("Index is in a splint. No pointing.",1);return}
- var mine=poseById(S.pose||"disbelief"),theirs=poseById(r.fav[Math.floor(Math.random()*r.fav.length)]),edge=poseEdge(mine,theirs);
- contest={r:r,t0:performance.now(),you:0,them:0,last:0,taps:0,dur:6000,go:performance.now()+1500,mine:mine,theirs:theirs,edge:edge,myM:edge>0?1.3:edge<0?0.8:1,thM:edge<0?1.3:edge>0?0.8:1};
- $("pump").textContent="GET READY";$("pump").scrollIntoView({block:"end",behavior:"smooth"});
- say(r.name+" throws "+theirs.name+". You throw "+mine.name+". "+(edge>0?"Advantage you. ":edge<0?"Advantage them. ":"")+poseWhy(mine,theirs),edge<0);requestAnimationFrame(contestStep)}
-function contestTap(){var c=contest,now=performance.now();if(now<c.go)return;
+ contest={r:r,round:1,wins:[0,0],phase:"pick",you:0,them:0,last:0,hist:[],myJab:0,npcJab:0,npc:{stam:r.stam,next:0},roundDur:4000};
+ $("pump").scrollIntoView({block:"end",behavior:"smooth"});render(true);pickSheet();requestAnimationFrame(contestStep)}
+function pickSheet(){var c=contest;$("pump").textContent="PICK A POSE";
+ openSheet("Round "+c.round+" vs "+c.r.name,"Rounds won "+c.wins[0]+" to "+c.wins[1]+". Habit: "+c.r.tell,function(sh){
+  POSES.forEach(function(po){var beats=POSES.filter(function(q){return poseEdge(po,q)>0}).map(function(q){return q.name}).join(" and ");
+   srow(sh,po.name,po.desc+" Beats "+beats+".","Throw",true,function(){closeSheet();throwPose(po)})})});
+ var xb=document.querySelector("#sheet .x");if(xb)xb.style.display="none"}
+function throwPose(po){var c=contest;if(!c)return;c.mine=po;c.theirs=npcPick(c);c.hist.push(po.id);if(!S.poseHist)S.poseHist=[];S.poseHist.push(po.id);if(S.poseHist.length>40)S.poseHist.shift();
+ c.edge=poseEdge(c.mine,c.theirs);c.myM=c.edge>0?1.3:c.edge<0?0.8:1;c.thM=c.edge<0?1.3:c.edge>0?0.8:1;
+ c.you=0;c.them=0;c.last=0;c.phase="ready";c.go=performance.now()+1600;c.npc.next=c.go+200+Math.random()*200;
+ say(c.r.name+" throws "+c.theirs.name+". "+(c.edge>0?"Advantage you. ":c.edge<0?"Advantage them. ":"Even match. ")+poseWhy(c.mine,c.theirs),c.edge<0)}
+function contestTap(){var c=contest;if(!c||c.phase!=="go")return;var now=performance.now();
  var gap=c.last?now-c.last:300;c.last=now;var vel=gap<140?1.35:gap<220?1.15:gap<350?1:0.8;
  var F=S.fingers.index,cost=pumpCost(exById("index"),{lb:1,id:"x"})*0.25+0.4;
  var weak=F.stam<=0?0.3:1;F.stam=Math.max(0,F.stam-cost);
- c.you+=(strength("index")*0.6+3)*vel*weak*(1+0.1*mus("inter"))*c.myM;c.taps++;flex.index=0.6;blip(300+vel*120,0)}
+ c.you+=(strength("index")*0.6+3)*vel*weak*(1+0.1*mus("inter"))*c.myM;c.myJab=1;blip(300+vel*120,0)}
 function contestStep(t){if(!contest)return;var c=contest;
- if(t>=c.go){var dt=1/60;c.them+=c.r.rate*dt*(0.85+Math.random()*0.3)*c.thM;}
- flex.index=Math.min(1,flex.index+0.08);
- var cu=c.mine.curl;["middle","ring","pinky","thumb"].forEach(function(k){flex[k]=cu[k]});
- c.wag=c.mine.wag?Math.sin(t/140)*14:0;
- render();
- var left=Math.max(0,(c.go+c.dur-t)/1000);
- $("pump").textContent=t<c.go?"GET READY":"POINT! "+left.toFixed(1)+"s";
- if(t>=c.go+c.dur)return endContest();
- requestAnimationFrame(contestStep)}
-function drawContest(){var c=contest,g=el("g",{},scene),mx=Math.max(c.you,c.them,60);
- var T=function(y,t){el("text",{x:8,y:y,"font-size":8,"font-style":"italic","font-family":"Georgia",fill:"#1d1a16"},g).textContent=t};
- el("rect",{x:4,y:-86,width:180,height:40,fill:"#fffaf0",stroke:"#1d1a16","stroke-width":0.8},g);
- T(-76,"You "+Math.round(c.you));el("rect",{x:8,y:-73,width:170*c.you/mx,height:6,fill:"#6aa84f"},g);
- T(-58,c.r.name+" "+Math.round(c.them));el("rect",{x:8,y:-55,width:170*c.them/mx,height:6,fill:"#c0392b"},g);
- var P=function(y,t,col){el("text",{x:356,y:y,"text-anchor":"end","font-size":8,"font-style":"italic","font-family":"Georgia",fill:col||"#1d1a16"},g).textContent=t};
- P(-78,"You: "+c.mine.name);P(-66,"vs "+c.theirs.name);P(-54,c.edge>0?"Advantage you":c.edge<0?"Advantage them":"Even match",c.edge>0?"#3f6b2a":c.edge<0?"#a3271c":"#6b6355")}
-function endContest(){var c=contest;contest=null;FORDER.forEach(function(k){flex[k]=1});$("pump").textContent="PUMP";
+ c.myJab=Math.max(0,c.myJab-0.12);c.npcJab=Math.max(0,c.npcJab-0.12);c.t=t;
+ if(c.phase==="ready"){$("pump").textContent="READY "+Math.max(0,(c.go-t)/1000).toFixed(1);if(t>=c.go){c.phase="go";c.end=t+c.roundDur}}
+ else if(c.phase==="go"){
+  while(t>=c.npc.next&&c.npc.next<c.end){var r=c.r,f=1-c.npc.stam/r.stam;
+   c.them+=(r.rate/r.tps)*c.thM*(f>0.95?0.35:1);c.npc.stam=Math.max(0,c.npc.stam-1);c.npcJab=1;
+   c.npc.next+=1000/r.tps*(0.7+Math.random()*0.6)*(1+f*0.7)}
+  $("pump").textContent="POINT! "+Math.max(0,(c.end-t)/1000).toFixed(1)+"s";
+  if(t>=c.end){c.phase="result";c.resAt=t;var w=c.you>c.them?0:1;c.wins[w]++;c.lastWin=w;
+   say(w===0?"Round "+c.round+" to you, "+Math.round(c.you)+" to "+Math.round(c.them)+".":"Round "+c.round+" to "+c.r.name+", "+Math.round(c.them)+" to "+Math.round(c.you)+".",w===1);
+   c.npc.stam=Math.min(c.r.stam,c.npc.stam+c.r.stam*0.35)}}
+ else if(c.phase==="result"){$("pump").textContent=c.lastWin===0?"ROUND WON":"ROUND LOST";
+  if(t>=c.resAt+1500){if(c.wins[0]>=2||c.wins[1]>=2)return endContest();c.round++;c.phase="pick";pickSheet()}}
+ render();requestAnimationFrame(contestStep)}
+function profHand(g,x,dir,pose,jab,t,label,col){
+ var h=el("g",{transform:"translate("+x+",150) scale("+(dir*0.9)+",0.9)"},g);
+ var wag=pose&&pose.wag?Math.sin(t/140)*14:0,droop=pose&&pose.id==="creation"?10:0;
+ el("path",{d:"M-120 -30 Q-80 -36 -40 -34 L-40 34 Q-80 38 -120 32z",fill:"#fff",stroke:"#1d1a16","stroke-width":1.4},h);
+ el("path",{d:"M-120 20 Q-80 26 -40 22 L-40 34 Q-80 38 -120 32z",fill:"url(#hatch)",opacity:0.5},h);
+ var fx=el("g",{transform:"translate(0,-24) rotate("+(wag+droop)+") translate("+(jab*14)+",0)"},h);
+ el("path",{d:"M-24 -9 Q40 -12 86 -8 Q104 -6 106 2 Q104 10 86 10 Q40 12 -24 9z",fill:"#fff",stroke:"#1d1a16","stroke-width":1.8},fx);
+ el("path",{d:"M88 -8 Q100 -8 104 -2 Q98 0 90 -1z",fill:"#fbf7ec",stroke:"#1d1a16","stroke-width":0.9},fx);
+ el("path",{d:"M38 -10 q3 -4 6 0 M66 -9 q3 -4 6 0",fill:"none",stroke:"#1d1a16","stroke-width":1},fx);
+ el("path",{d:"M38 10 q3 4 6 0 M66 10 q3 4 6 0",fill:"none",stroke:"#1d1a16","stroke-width":0.8},fx);
+ el("path",{d:"M-44 -36 Q-6 -40 10 -34 Q16 -30 12 -16 Q22 0 12 28 Q-10 42 -44 36z",fill:"#fff",stroke:"#1d1a16","stroke-width":1.6},h);
+ [6,18,30].forEach(function(y){el("path",{d:"M-6 "+(y-10)+" Q16 "+(y-8)+" 16 "+(y+2)+" Q14 "+(y+8)+" -6 "+(y+6),fill:"#fff",stroke:"#1d1a16","stroke-width":1.2},h)});
+ if(pose&&pose.id==="guns")el("path",{d:"M-30 -34 Q-32 -66 -22 -72 Q-12 -74 -12 -62 L-14 -32z",fill:"#fff",stroke:"#1d1a16","stroke-width":1.6},h);
+ else el("path",{d:"M-36 -2 Q-6 -10 10 4 Q0 12 -36 12z",fill:"#fff",stroke:"#1d1a16","stroke-width":1.3},h);
+ var tx=el("text",{x:dir>0?14:346,y:212,"text-anchor":dir>0?"start":"end","font-size":9,"font-style":"italic","font-family":"Georgia",fill:col||"#1d1a16"},g);tx.textContent=label;
+ if(pose){var tp=el("text",{x:dir>0?14:346,y:224,"text-anchor":dir>0?"start":"end","font-size":8,"font-style":"italic","font-family":"Georgia",fill:"#6b6355"},g);tp.textContent=pose.name}}
+function drawArena(){var c=contest,g=el("g",{},scene),t=c.t||performance.now();
+ el("rect",{x:0,y:-92,width:360,height:392,fill:"#fbf7ec"},g);
+ el("line",{x1:180,y1:40,x2:180,y2:240,stroke:"#cfc4ab","stroke-width":1,"stroke-dasharray":"4 4"},g);
+ var show=c.phase!=="pick";
+ profHand(g,72,1,show?c.mine:null,c.myJab,t,"You",null);
+ profHand(g,288,-1,show?c.theirs:null,c.npcJab,t,c.r.name,"#7d2a1c");
+ var mx=Math.max(c.you,c.them,40),T=function(x,y,s2,a,txt,col){el("text",{x:x,y:y,"font-size":s2,"font-style":"italic","font-family":"Georgia","text-anchor":a,fill:col||"#1d1a16"},g).textContent=txt};
+ T(180,-70,14,"middle","Pointing Contest, Round "+c.round);
+ T(180,-54,9,"middle","Rounds won "+c.wins[0]+" to "+c.wins[1]+". Best of three.","#6b6355");
+ el("rect",{x:20,y:-40,width:150*c.you/mx,height:8,fill:"#6aa84f"},g);el("rect",{x:20,y:-40,width:150,height:8,fill:"none",stroke:"#1d1a16","stroke-width":0.6},g);
+ el("rect",{x:340-150*c.them/mx,y:-40,width:150*c.them/mx,height:8,fill:"#c0392b"},g);el("rect",{x:190,y:-40,width:150,height:8,fill:"none",stroke:"#1d1a16","stroke-width":0.6},g);
+ T(20,-22,10,"start",String(Math.round(c.you)));T(340,-22,10,"end",String(Math.round(c.them)));
+ if(show){T(180,0,10,"middle",c.edge>0?"Advantage you":c.edge<0?"Advantage "+c.r.name:"Even match",c.edge>0?"#3f6b2a":c.edge<0?"#a3271c":"#6b6355");
+  T(180,14,8,"middle",poseWhy(c.mine,c.theirs),"#6b6355")}
+ else T(180,0,10,"middle","Both sides are choosing a pose","#6b6355");
+ var fr=1-c.npc.stam/c.r.stam;T(340,250,8,"end","NPC stamina "+Math.round((1-fr)*100)+" percent","#6b6355")}
+function endContest(){var c=contest;contest=null;closeSheet();FORDER.forEach(function(k){flex[k]=1});$("pump").textContent="PUMP";
  if(!S.beat)S.beat={};
- if(c.you>c.them){var first=!S.beat[c.r.id];S.beat[c.r.id]=(S.beat[c.r.id]||0)+1;var pay=first?c.r.reward:Math.round(c.r.reward*0.25);S.tokens+=pay;
-  toast("You out-pointed "+c.r.name,"Final "+Math.round(c.you)+" to "+Math.round(c.them)+". +"+pay+" tokens.")}
- else toast("Out-pointed by "+c.r.name,"Final "+Math.round(c.you)+" to "+Math.round(c.them)+". Recommend further index development.");
+ if(c.wins[0]>c.wins[1]){var first=!S.beat[c.r.id];S.beat[c.r.id]=(S.beat[c.r.id]||0)+1;var pay=first?c.r.reward:Math.round(c.r.reward*0.25);S.tokens+=pay;
+  toast("You out-pointed "+c.r.name,"Match won "+c.wins[0]+" rounds to "+c.wins[1]+". +"+pay+" tokens.")}
+ else toast("Out-pointed by "+c.r.name,"Match lost "+c.wins[0]+" rounds to "+c.wins[1]+". Recommend further index development.");
  refresh()}
 
 /* ---------- nails, trophies, unlocks ---------- */
