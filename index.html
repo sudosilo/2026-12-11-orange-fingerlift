@@ -27,7 +27,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 .chip.on{background:var(--ink);color:var(--paper)}
 .chip.lock{border-style:dashed;color:var(--soft)}
 .chip:disabled{opacity:.4}
-#pump{width:100%;margin:10px 0 4px;padding:18px;font:bold 22px Georgia,serif;letter-spacing:3px;background:#fff;color:var(--ink);border:2.5px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
+#pump{width:100%;margin:6px 0 4px;padding:18px;font:bold 22px Georgia,serif;letter-spacing:3px;background:#fff;color:var(--ink);border:2.5px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
 #pump{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #pump:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 #msg{min-height:20px;text-align:center;font-size:14px;font-style:italic;margin:4px 0}
@@ -72,6 +72,10 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 <g id="scene"></g>
 </svg>
 
+<button id="pump">PUMP</button>
+<div class="sub">Press and hold to curl. Release at FULL for full tokens.</div>
+<div class="hud"><span>Streak <b id="stk">0</b> <i id="mult">x1.0</i></span><span>Best <b id="bstk">0</b></span><button id="sprint">Sprint 15s</button></div>
+<div id="msg"></div>
 <div class="chips" id="layerChips" style="margin-top:6px"></div><div id="burn" style="font-size:12px;color:#a3271c;min-height:15px;margin-top:3px"></div>
 <div class="bars">
 <div class="bar"><span>Hand stamina</span><div class="track"><div class="fill" id="bHand"></div></div><em id="tHand"></em></div>
@@ -87,10 +91,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 <div class="label">Weight</div>
 <div class="chips" id="wChips"></div>
 
-<button id="pump">PUMP</button>
-<div class="sub">Press and hold to curl. Release at FULL for full tokens.</div>
-<div class="hud"><span>Streak <b id="stk">0</b> <i id="mult">x1.0</i></span><span>Best <b id="bstk">0</b></span><button id="sprint">Sprint 15s</button></div>
-<div id="msg"></div>
+
 <div id="toast"></div>
 
 <div class="card" id="trainerCard"></div>
