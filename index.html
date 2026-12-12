@@ -73,7 +73,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 </svg>
 
 <button id="pump">PUMP</button>
-<div class="sub">Press and hold to curl. Release at FULL for full tokens.</div>
+<div class="sub">Press and hold to curl. Release at FULL for full tokens. Holding at the top keeps draining stamina, faster the longer you hold.</div>
 <div class="hud"><span>Streak <b id="stk">0</b> <i id="mult">x1.0</i></span><span>Best <b id="bstk">0</b></span><button id="sprint">Sprint 15s</button></div>
 <div id="msg"></div>
 <div class="chips" id="layerChips" style="margin-top:6px"></div><div id="burn" style="font-size:12px;color:#a3271c;min-height:15px;margin-top:3px"></div>
@@ -420,22 +420,34 @@ function canStart(){
  if(exhausted&&!S.sawWarn){S.sawWarn=true;say("Finger is spent. Press again to push through and risk injury.",1);blip(160,1);return null}
  return {ex:ex,w:w,cost:cost,handCost:handCost,exhausted:exhausted,r:load_lb(ex,w)/exStrength(ex)};
 }
+var LOCK={thumb:0.45,middle:0.55,index:0.6,ring:0.8,pinky:0.9};
 function pressStart(e){
  if(e){e.preventDefault()}
  if(chal){chal.press=true;return}
  if(hold)return;
  var c=canStart();if(!c)return;
  if(anim){cancelAnimationFrame(anim);anim=null}
- c.t0=performance.now();c.depth=0;c.full=650+350*Math.min(c.r,2);
+ c.t0=performance.now();c.depth=0;c.full=650+350*Math.min(c.r,2);c.last=c.t0;c.sag=0;c.fullAt=0;
  if(c.t0-lastGood>1500)streak=0;
  hold=c;
  var ks=c.ex.hand?FORDER:c.ex.f,buzzed=false;
  function step(t){if(!hold)return;
-  var d=Math.min(1,(t-hold.t0)/hold.full);hold.depth=d;
+  var dt=Math.min(0.05,(t-hold.last)/1000);hold.last=t;
+  var raw=Math.min(1,(t-hold.t0)/hold.full);
+  if(raw>=1&&!hold.fullAt)hold.fullAt=t;
+  var d=Math.max(0,raw-hold.sag);
+  var held=hold.fullAt?(t-hold.fullAt)/1000:0,esc=1+held*0.6,spent=false;
+  if(d>0.2){c.ex.f.forEach(function(k){var F=S.fingers[k];if(F.splint)return;
+    F.stam-=hold.cost*(LOCK[k]||0.7)*(0.4+0.6*d)*esc*dt;
+    if(F.stam<=0){F.stam=0;spent=true;F.injury+=3*Math.max(0.5,hold.r)*dt}});
+   S.hand=Math.max(0,S.hand-hold.cost*0.25*esc*dt)}
+  if(spent)hold.spentF=1;if(hold.spentF){spent=true;hold.sag=Math.min(raw,hold.sag+dt*0.7)}
+  hold.depth=d;
   ks.forEach(function(k){if(!S.fingers[k].splint)flex[k]=1-0.45*d});render();
-  var pb=$("pump");pb.style.background="linear-gradient(to right,#e3d6b8 "+(d*100)+"%,#fff "+(d*100)+"%)";
-  pb.textContent=d>=1?"FULL":Math.round(d*100)+"%";
-  if(d>=1&&!buzzed){buzzed=true;blip(520,0);if(navigator.vibrate)try{navigator.vibrate(25)}catch(x){}}
+  var pb=$("pump");pb.style.background="linear-gradient(to right,"+(spent?"#f2d4cc":"#e3d6b8")+" "+(d*100)+"%,#fff "+(d*100)+"%)";
+  pb.textContent=spent?"SAGGING":held>0.3?"HOLD "+held.toFixed(1)+"s":d>=1?"FULL":Math.round(d*100)+"%";
+  if(raw>=1&&!buzzed){buzzed=true;blip(520,0);if(navigator.vibrate)try{navigator.vibrate(25)}catch(x){}}
+  if(((t/250)|0)!==((t-dt*1000)/250|0))bars();
   anim=requestAnimationFrame(step)}
  anim=requestAnimationFrame(step);
 }
@@ -699,7 +711,7 @@ function hud(){var live=performance.now()-lastGood<=1500;if(!live&&streak){strea
 $("sprint").addEventListener("click",function(){if(sprint)return;sprint={end:performance.now()+15000,count:0};say("Sprint! Pump as fast as you can.");hud()});
 setInterval(function(){
  var dt=0.25,boost=1+0.5*(S.up.regen||0);
- FORDER.forEach(function(k){var F=S.fingers[k];if(F.splint)return;var m=fingerMax(k);if(F.stam<m)F.stam=Math.min(m,F.stam+1.5*boost*dt)});
+ FORDER.forEach(function(k){var F=S.fingers[k];if(F.splint)return;if(hold&&hold.ex.f.indexOf(k)>=0&&hold.depth>0.2)return;var m=fingerMax(k);if(F.stam<m)F.stam=Math.min(m,F.stam+1.5*boost*dt)});
  var hm=handMax();if(S.hand<hm)S.hand=Math.min(hm,S.hand+1*boost*dt);
  if(sprint&&performance.now()>=sprint.end){var n=sprint.count;sprint=null;
   if(n>S.best.sprint){var pay=n*(3+2*(S.up.sprint||0));S.tokens+=pay;S.best.sprint=n;say("New sprint record! "+n+" pumps. +"+pay+" tokens.")}
