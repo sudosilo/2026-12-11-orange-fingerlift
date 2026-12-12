@@ -27,7 +27,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 .chip.on{background:var(--ink);color:var(--paper)}
 .chip.lock{border-style:dashed;color:var(--soft)}
 .chip:disabled{opacity:.4}
-#pump{width:100%;margin:6px 0 4px;padding:18px;font:bold 22px Georgia,serif;letter-spacing:3px;background:#fff;color:var(--ink);border:2.5px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
+#pump{width:100%;margin:8px 0 4px;padding:18px;font:bold 22px Georgia,serif;letter-spacing:3px;background:#fff;color:var(--ink);border:2.5px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
 #pump{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #pump:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 #msg{min-height:20px;text-align:center;font-size:14px;font-style:italic;margin:4px 0}
@@ -83,14 +83,19 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 .arr:disabled{opacity:.25}
 #goal{font-size:12px;font-style:italic;color:var(--soft);text-align:center;margin-top:4px;border-top:1px dotted var(--line);padding-top:4px}
 .sech{font-variant:small-caps;letter-spacing:1px;font-size:14px;border-bottom:1.2px solid var(--ink);margin:10px 2px 2px}
+#wrap{position:relative}
+#menuBtn{position:absolute;top:6px;left:6px;z-index:3;font:13px Georgia,serif;border:1.5px solid var(--ink);background:#fffaf0;padding:5px 10px;box-shadow:2px 2px 0 var(--ink)}
+#wrap #msg{position:absolute;left:96px;right:8px;top:8px;margin:0;font-size:13px;background:rgba(251,247,236,.85);pointer-events:none;text-shadow:0 0 4px #fbf7ec,0 0 4px #fbf7ec}
+#menu{position:fixed;inset:0;background:var(--paper);overflow:auto;z-index:6;display:none;padding:10px 12px 40px}
+#menu>*{max-width:520px;margin-left:auto;margin-right:auto}
+.mtop{display:flex;justify-content:flex-end;position:sticky;top:0;background:var(--paper);padding-bottom:4px;z-index:2}
+#menuClose{font:14px Georgia,serif;border:1.5px solid var(--ink);background:#fff;padding:6px 14px}
+body{min-height:100vh}
 .foot{font-size:11px;color:var(--soft);text-align:center;margin-top:10px;font-style:italic}
 </style>
 </head>
 <body>
-<h1>Finger Lifting Champion</h1>
-<div class="sub">Plate IV. The Digital Musculature Under Load</div>
-<div class="top"><div>Tokens <b id="tok">0</b></div><div>Day <b id="day">1</b></div><div>Level <b id="lvl">1</b></div><div>Swagger <b id="swg">0</b></div></div>
-
+<div id="wrap"><button id="menuBtn">Menu</button>
 <svg id="stage" viewBox="0 -92 360 392" xmlns="http://www.w3.org/2000/svg">
 <defs>
 <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#1d1a16" stroke-width="0.6"/></pattern>
@@ -100,11 +105,21 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 </defs>
 <g id="scene"></g>
 </svg>
-
+<div id="msg"></div>
+</div>
 <button id="pump">PUMP</button>
+<div id="toast"></div>
+<div id="menu"><div class="mtop"><button id="menuClose">Close</button></div>
+<h1>Finger Lifting Champion</h1>
+<div class="sub">Plate IV. The Digital Musculature Under Load</div>
+<div class="top"><div>Tokens <b id="tok">0</b></div><div>Day <b id="day">1</b></div><div>Level <b id="lvl">1</b></div><div>Swagger <b id="swg">0</b></div></div>
+
+
+
+
 <div class="sub">Hold PUMP to curl. Let go at FULL. Tap any part of the hand to upgrade it.</div>
 <div class="hud"><span>Streak <b id="stk">0</b> <i id="mult">x1.0</i></span><span>Best <b id="bstk">0</b></span><button id="sprint">Sprint 15s</button></div>
-<div id="msg"></div>
+
 <div class="panel">
 <div class="ctl"><span class="cl">Exercise</span><button class="arr" id="exPrev">&lt;</button><div class="cv" id="exName"></div><button class="arr" id="exNext">&gt;</button></div>
 <div class="ctl"><span class="cl">Weight</span><button class="arr" id="wPrev">&lt;</button><div class="cv" id="wName"></div><button class="arr" id="wNext">&gt;</button></div>
@@ -120,7 +135,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 
 
 
-<div id="toast"></div>
+
 
 <div class="card" id="trainerCard"></div>
 
@@ -130,6 +145,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 <div class="foot">A new day starts at midnight, your local time. Splints, fees and overnight healing run on the real clock.</div>
 <div class="foot">Clinical note: the subject is operating a digital finger with a physical finger. The irony has been logged.</div>
 <div class="foot">For entertainment only. Do not hang your body from one finger.</div>
+</div>
 <div id="sheetBg"></div><div id="sheet"></div><div id="celeb"></div><div id="massage"></div>
 
 <script>
@@ -740,7 +756,7 @@ function hud(){var live=performance.now()-lastGood<=1500;if(!live&&streak){strea
  $("stk").textContent=streak;$("mult").textContent="x"+multNow().toFixed(1);$("bstk").textContent=S.best.streak;
  var sb=$("sprint");if(sprint){var left=Math.max(0,(sprint.end-performance.now())/1000);sb.textContent=left.toFixed(1)+"s, "+sprint.count;sb.className="go"}
  else{sb.textContent="Sprint 15s, best "+S.best.sprint;sb.className=""}}
-$("sprint").addEventListener("click",function(){if(sprint)return;sprint={end:performance.now()+15000,count:0};say("Sprint! Pump as fast as you can.");hud()});
+$("sprint").addEventListener("click",function(){if(sprint)return;$("menu").style.display="none";sprint={end:performance.now()+15000,count:0};say("Sprint! Pump as fast as you can.");hud()});
 setInterval(function(){
  var dt=0.25,boost=(1+0.5*(S.up.regen||0))*(1+0.15*mus("ed"));
  FORDER.forEach(function(k){var F=S.fingers[k];if(F.splint)return;if(hold&&hold.ex.f.indexOf(k)>=0&&hold.depth>0.2)return;var m=fingerMax(k);if(F.stam<m)F.stam=Math.min(m,F.stam+1.5*boost*dt)});
@@ -760,7 +776,7 @@ var CHAL=[
 ];
 var chal=null;
 function recKey(id){return id+":"+S.sel.ex+":"+S.sel.w}
-function startChal(id){
+function startChal(id){$("menu").style.display="none";
  if(chal)return;
  var ex=exById(S.sel.ex),w=wById(S.sel.w);
  if(w.lb>cap()){say("The "+curString().name+" would snap. Upgrade your string.",1);return}
@@ -1008,15 +1024,15 @@ function fingerSheet(k){var F=S.fingers[k],D=FINGERS[k];var ex=null;EXER.forEach
   if(ex){var own=S.ex.indexOf(ex.id)>=0;
    srow(sh,"Train the "+D.name,own?ex.name:ex.name+" unlocks at "+unlText(ex)+".",own?(S.sel.ex===ex.id?"Training":"Train"):"Locked",own&&S.sel.ex!==ex.id,function(){S.sel.ex=ex.id;S.sawWarn=false;closeSheet()})}
   srow(sh,"Hands-on Massage","Tap the finger rapidly to knead it. Free, but people may stare.","Massage",!F.splint,function(){closeSheet();openMassage(k)});
-  srow(sh,"Nail Salon","Paint the "+D.name+" nail.","Open",true,function(){S.tab="style";S.styleF=k;closeSheet();setTimeout(function(){$("tabs").scrollIntoView({behavior:"smooth"})},50)});
+  srow(sh,"Nail Salon","Paint the "+D.name+" nail.","Open",true,function(){S.styleF=k;closeSheet();menuTab("style")});
  })}
 function handSheet(){var L=S.lvl||1,lc=lvlCost();
  openSheet("The Hand, Level "+L,"Patient presents with one hand under active development.",function(sh){
   stat(sh,"Growth cap per finger: "+mpCap()+". Hand stamina "+Math.floor(S.hand)+" of "+handMax()+".");
   srow(sh,"Level up to "+(L+1),"Doubles the growth cap on every finger. Each level costs 60 percent more.",lc+"t",S.tokens>=lc,function(){S.tokens-=lc;S.lvl=L+1;toast("Hand Level "+S.lvl,"Growth cap raised to "+mpCap()+".");blip(620,0)});
   srow(sh,"Muscle Training","Train the forearm and hand muscles one by one.","Open",true,function(){muscleSheet()});
-  srow(sh,"Boosts","Tenth rep bonus, streak coach, fast recovery, sprint payout.","Open",true,function(){S.tab="boost";closeSheet();setTimeout(function(){$("tabs").scrollIntoView({behavior:"smooth"})},50)});
-  srow(sh,"Contests","Out-point a rival.","Open",true,function(){S.tab="chal";closeSheet();setTimeout(function(){$("tabs").scrollIntoView({behavior:"smooth"})},50)});
+  srow(sh,"Boosts","Tenth rep bonus, streak coach, fast recovery, sprint payout.","Open",true,function(){closeSheet();menuTab("boost")});
+  srow(sh,"Contests","Out-point a rival.","Open",true,function(){closeSheet();menuTab("chal")});
  })}
 
 var MUSC=[
@@ -1060,7 +1076,7 @@ function giftSVG(){return '<svg viewBox="0 0 200 210" width="190" height="200"><
 
 /* ---------- hands-on massage ---------- */
 var msg2=null;
-function openMassage(k){var F=S.fingers[k];if(F.splint){say("Splinted fingers cannot be massaged.",1);return}
+function openMassage(k){$("menu").style.display="none";var F=S.fingers[k];if(F.splint){say("Splinted fingers cannot be massaged.",1);return}
  msg2={k:k,taps:0,squash:0};var m=$("massage");
  m.innerHTML='<div class="mbox"><div class="ctag">Hands-on Therapy</div><h2>Massage the '+FINGERS[k].name+'</h2><div class="note2">Tap the finger fast. Anyone watching may ask what you are doing. You are massaging your digital finger.</div><svg id="msvg" viewBox="0 0 360 170"></svg><div id="mstat"></div><button id="mdone">Done</button></div>';
  m.style.display="flex";drawMassage();
@@ -1122,7 +1138,7 @@ function npcPick(c){var r=c.r,last=c.hist.length?poseById(c.hist[c.hist.length-1
  if(r.ai==="random")return rnd(POSES);
  var cnt={};(S.poseHist||[]).concat(c.hist).forEach(function(id){cnt[id]=(cnt[id]||0)+1});var top=null,tn=0;for(var k in cnt)if(cnt[k]>tn){tn=cnt[k];top=k}
  return top?rnd(beatersOf(poseById(top))):poseById(rnd(r.fav))}
-function startContest(id){var r=RIVALS.filter(function(x){return x.id===id})[0];
+function startContest(id){$("menu").style.display="none";var r=RIVALS.filter(function(x){return x.id===id})[0];
  if(S.fingers.index.splint){say("Index is in a splint. No pointing.",1);return}
  contest={r:r,round:1,wins:[0,0],phase:"pick",you:0,them:0,last:0,hist:[],myJab:0,npcJab:0,npc:{stam:r.stam,next:0},roundDur:4000};
  $("pump").scrollIntoView({block:"end",behavior:"smooth"});render(true);pickSheet();requestAnimationFrame(contestStep)}
@@ -1285,6 +1301,9 @@ setInterval(function(){if(S)dayCheck()},60000);
  pb.addEventListener("pointerup",pressEnd);pb.addEventListener("pointercancel",pressEnd);
  pb.addEventListener("contextmenu",function(e){e.preventDefault()});})();
 
+$("menuBtn").onclick=function(){$("menu").style.display="block";ui()};
+$("menuClose").onclick=function(){$("menu").style.display="none"};
+function menuTab(t){S.tab=t;$("menu").style.display="block";ui();setTimeout(function(){$("tabs").scrollIntoView({behavior:"smooth"})},50)}
 load();
 layerChips();
 dayCheck();
