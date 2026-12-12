@@ -91,11 +91,18 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 .mtop{display:flex;justify-content:flex-end;position:sticky;top:0;background:var(--paper);padding-bottom:4px;z-index:2}
 #menuClose{font:14px Georgia,serif;border:1.5px solid var(--ink);background:#fff;padding:6px 14px}
 body{min-height:100vh}
+#hudTop{position:absolute;top:6px;right:8px;z-index:3;text-align:right;font-size:12px;line-height:1.25;background:rgba(251,247,236,.88);padding:3px 6px;border:1px solid var(--ink)}
+#pumpWrap{position:relative}
+.hs{width:86px;height:5px;border:1px solid #1d1a16;background:#fff;margin-top:3px;margin-left:auto}
+#hsF{height:100%;background:#1d1a16}
+.hsl{font-size:10px;color:var(--soft);font-style:italic}
+#pumpInfo{position:absolute;right:14px;bottom:14px;font-size:12px;font-style:italic;color:var(--soft);pointer-events:none}
+#wrap #msg{top:52px!important;left:8px!important}
 .foot{font-size:11px;color:var(--soft);text-align:center;margin-top:10px;font-style:italic}
 </style>
 </head>
 <body>
-<div id="wrap"><button id="menuBtn">Menu</button>
+<div id="wrap"><button id="menuBtn">Menu</button><div id="hudTop"><b id="tokT">0</b> tokens<br>Hand Lv <span id="lvlT">1</span><div class="hs"><div id="hsF"></div></div><span class="hsl">hand stamina</span></div>
 <svg id="stage" viewBox="0 -92 360 392" xmlns="http://www.w3.org/2000/svg">
 <defs>
 <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#1d1a16" stroke-width="0.6"/></pattern>
@@ -107,7 +114,7 @@ body{min-height:100vh}
 </svg>
 <div id="msg"></div>
 </div>
-<button id="pump">PUMP</button>
+<div id="pumpWrap"><button id="pump">PUMP</button><div id="pumpInfo"></div></div>
 <div id="toast"></div>
 <div id="menu"><div class="mtop"><button id="menuClose">Close</button></div>
 <h1>Finger Lifting Champion</h1>
@@ -361,7 +368,8 @@ function render(force){
   active.forEach(function(k){el("line",{x1:tips[k].x,y1:tips[k].y-3,x2:knot.x,y2:knot.y,stroke:"#1d1a16","stroke-width":stringW()},scene)});
   el("line",{x1:knot.x,y1:knot.y,x2:cx,y2:top,stroke:"#1d1a16","stroke-width":stringW()},scene);
   var wg=el("g",{},scene);drawWeight(wg,w.shape,cx,top);HIT.weight={x:cx-36,y:top,w:72,h:weightH(w.shape)};HIT.str={x:cx,y0:Math.min.apply(null,active.map(function(k){return tips[k].y})),y1:top};
-  el("text",{x:cx<180?cx+42:cx-42,y:top+14,"text-anchor":cx<180?"start":"end","font-size":10,"font-style":"italic","font-family":"Georgia",fill:"#1d1a16"},scene).textContent=w.name;
+  el("text",{x:cx<180?cx+42:cx-42,y:top+6,"text-anchor":cx<180?"start":"end","font-size":9,"font-style":"italic","font-family":"Georgia",fill:"#6b6355"},scene).textContent=ex.name;
+  el("text",{x:cx<180?cx+42:cx-42,y:top+18,"text-anchor":cx<180?"start":"end","font-size":10,"font-style":"italic","font-family":"Georgia",fill:"#1d1a16"},scene).textContent=w.name+" on "+curString().name.toLowerCase();
  }
  if(!chal&&!ly("labels")){ var lk=ex.f[0];var lt=tips[lk];
  el("line",{x1:lt.x+14,y1:lt.y-28,x2:296,y2:200,stroke:"#1d1a16","stroke-width":0.6},scene);
@@ -375,8 +383,26 @@ function render(force){
  el("text",{x:4,y:52,"font-size":7.5,"font-style":"italic","font-family":"Georgia",fill:"#6b6355"},scene).textContent="aka Musculus";
  el("text",{x:4,y:61,"font-size":7.5,"font-style":"italic","font-family":"Georgia",fill:"#6b6355"},scene).textContent="Pumpicus";}
  if(anyDeco("ring")){el("text",{x:4,y:200,"font-size":8.5,"font-style":"italic","font-family":"Georgia",fill:"#1d1a16"},scene).textContent="Annulus Bling"}
+ if(!chal)drawInfo(tips,ex,w,cx,top);
  if(ly("labels")&&!chal&&!contest)drawLabels();
  if(chal)drawGauge();
+}
+function drawInfo(tips,ex,w,cx,top){
+ var g=el("g",{},scene),T=function(x,y,t,sz,anc,col){var e=el("text",{x:x,y:y,"font-size":sz,"font-style":"italic","font-family":"Georgia","text-anchor":anc||"middle",fill:col||"#1d1a16"},g);e.textContent=t};
+ var bar=function(x,y,wid,f,col,hatch){el("rect",{x:x,y:y,width:wid,height:3.4,fill:"#fff",stroke:"#1d1a16","stroke-width":0.5},g);
+  if(f>0)el("rect",{x:x,y:y,width:wid*Math.min(1,f),height:3.4,fill:col},g)};
+ FORDER.forEach(function(k){var t=tips[k],F=S.fingers[k],act=ex.f.indexOf(k)>=0&&!ex.hand;
+  var x=k==="thumb"?t.x-6:t.x-13,y=k==="thumb"?t.y+16:t.y+7;
+  if(!unlockedFinger(k)){var e=null;EXER.forEach(function(q){if(!e&&q.f.length===1&&q.f[0]===k)e=q});
+   if(e){T(k==="thumb"?t.x+8:t.x,y+6,"locked",6.5,k==="thumb"?"start":"middle","#6b6355");T(k==="thumb"?t.x+8:t.x,y+14,unlText(e).replace("a full ","").replace(" rep with "," "),6,k==="thumb"?"start":"middle","#6b6355")}
+   return}
+  if(F.splint){T(x+13,y+6,"splint "+F.splint+"d",6.5,"middle","#a3271c");return}
+  bar(x,y,26,F.stam/fingerMax(k),"#1d1a16");
+  bar(x,y+5,26,F.mp/mpCap(),"#6aa84f");
+  bar(x,y+10,26,F.injury/100,"#c0392b");
+  var hurt=stage(F.injury)>=1,note=hurt?STAGES[stage(F.injury)].toLowerCase():F.mp>=mpCap()?"plateau":"";
+  if(note)T(x+13,y+21,note,6,"middle",hurt?"#a3271c":"#3f6b2a")});
+ if(!ex.hand&&top){var nx=cx<180?cx+42:cx-42}
 }
 function anyDeco(slot){return FORDER.some(function(k){return S.fingers[k].deco[slot]})}
 function weightH(s){return {clip:18,dumb:22,plate:40,block:30,battery:34,anvil:32,engine:42,body:53}[s]||20}
@@ -389,6 +415,7 @@ var msgT=0;
 function say(t,bad){var m=$("msg");m.textContent=t;m.className=bad?"bad":"";clearTimeout(msgT);msgT=setTimeout(function(){m.textContent=""},2200)}
 
 function bars(){
+ if($("tokT")){$("tokT").textContent=Math.floor(S.tokens);$("lvlT").textContent=S.lvl||1;$("hsF").style.width=(100*S.hand/handMax())+"%";var pi=$("pumpInfo");if(pi)pi.textContent=streak>1?"streak "+streak+", x"+multNow().toFixed(1):(S.best&&S.best.streak?"best streak "+S.best.streak:"")}
  if($("burn"))$("burn").textContent=burnText();
  if(checkProgress()){setTimeout(ui,0)}
  $("tok").textContent=Math.floor(S.tokens);$("day").textContent=S.day;$("swg").textContent=swagger();
@@ -961,9 +988,9 @@ function buildPalm(){
  [L1,"M238 120 C246 112 250 104 256 96","M268 60 C264 46 250 30 240 24 C238 0 242 -40 248 -92"].forEach(function(d){
   el("path",{d:d,fill:"none",stroke:"#1d1a16","stroke-width":skin?1.6:0.8,"stroke-dasharray":skin?"none":"4 3","stroke-linecap":"round",opacity:skin?1:0.6},g)});
  if(skin&&anyDeco("band")){el("rect",{x:121,y:16,width:118,height:12,fill:"url(#hatch2)",stroke:"#1d1a16","stroke-width":1.2},g)}
- if(ly("heat")){for(var q=0;q<4;q++)el("rect",{x:4+q*20,y:262,width:20,height:5,fill:heat(q/3)},g);
-  el("rect",{x:4,y:262,width:80,height:5,fill:"none",stroke:"#1d1a16","stroke-width":0.5},g);
-  var tt=function(x,a,t){var e=el("text",{x:x,y:276,"font-size":6.5,"font-style":"italic","font-family":"Georgia","text-anchor":a,fill:"#6b6355"},g);e.textContent=t};tt(4,"start","fresh");tt(84,"end","burning")}
+ if(ly("heat")){for(var q=0;q<4;q++)el("rect",{x:276+q*20,y:262,width:20,height:5,fill:heat(q/3)},g);
+  el("rect",{x:276,y:262,width:80,height:5,fill:"none",stroke:"#1d1a16","stroke-width":0.5},g);
+  var tt=function(x,a,t){var e=el("text",{x:x,y:276,"font-size":6.5,"font-style":"italic","font-family":"Georgia","text-anchor":a,fill:"#6b6355"},g);e.textContent=t};tt(276,"start","fresh");tt(356,"end","burning")}
  return g}
 function drawLabels(){
  var g=el("g",{},scene);
