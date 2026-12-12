@@ -74,6 +74,15 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 #mstat{font-size:13px;margin:6px 0}
 #mdone{font:bold 16px Georgia,serif;border:2px solid var(--ink);background:#fff;padding:9px 18px;box-shadow:3px 3px 0 var(--ink)}
 .rip{animation:rip .45s ease-out forwards}@keyframes rip{to{r:22;opacity:0}}
+.panel{border:1.5px solid var(--ink);background:var(--card);padding:6px 8px;margin:6px 0}
+.ctl{display:flex;align-items:center;gap:6px;margin:3px 0}
+.cl{width:70px;font-size:12px;color:var(--soft);font-variant:small-caps;letter-spacing:1px}
+.cv{flex:1;text-align:center;font-size:15px}
+.cv small{display:block;font-size:11px;color:var(--soft)}
+.arr{font:bold 18px Georgia,serif;width:40px;height:36px;border:1.5px solid var(--ink);background:#fff;color:var(--ink)}
+.arr:disabled{opacity:.25}
+#goal{font-size:12px;font-style:italic;color:var(--soft);text-align:center;margin-top:4px;border-top:1px dotted var(--line);padding-top:4px}
+.sech{font-variant:small-caps;letter-spacing:1px;font-size:14px;border-bottom:1.2px solid var(--ink);margin:10px 2px 2px}
 .foot{font-size:11px;color:var(--soft);text-align:center;margin-top:10px;font-style:italic}
 </style>
 </head>
@@ -93,23 +102,22 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 </svg>
 
 <button id="pump">PUMP</button>
-<div class="sub">Tap the drawing: a finger, the weight, the string or the hand. Press and hold PUMP to curl. Release at FULL for full tokens. Holding at the top keeps draining stamina, faster the longer you hold.</div>
+<div class="sub">Hold PUMP to curl. Let go at FULL. Tap any part of the hand to upgrade it.</div>
 <div class="hud"><span>Streak <b id="stk">0</b> <i id="mult">x1.0</i></span><span>Best <b id="bstk">0</b></span><button id="sprint">Sprint 15s</button></div>
 <div id="msg"></div>
-<div class="chips" id="layerChips" style="margin-top:6px"></div><div id="burn" style="font-size:12px;color:#a3271c;min-height:15px;margin-top:3px"></div>
+<div class="panel">
+<div class="ctl"><span class="cl">Exercise</span><button class="arr" id="exPrev">&lt;</button><div class="cv" id="exName"></div><button class="arr" id="exNext">&gt;</button></div>
+<div class="ctl"><span class="cl">Weight</span><button class="arr" id="wPrev">&lt;</button><div class="cv" id="wName"></div><button class="arr" id="wNext">&gt;</button></div>
+<div id="goal"></div>
+</div>
 <div class="bars">
 <div class="bar"><span>Hand stamina</span><div class="track"><div class="fill" id="bHand"></div></div><em id="tHand"></em></div>
 <div class="bar"><span id="lFin">Finger stamina</span><div class="track"><div class="fill" id="bFin"></div></div><em id="tFin"></em></div>
 <div class="bar"><span id="lGro">Growth</span><div class="track"><div class="fill" id="bGro"></div></div><em id="tGro"></em></div>
 <div class="bar"><span id="lInj">Injury</span><div class="track"><div class="fill inj" id="bInj"></div></div><em id="tInj"></em></div>
 </div>
+<div class="label">Anatomy layers</div><div class="chips" id="layerChips" style="margin-top:6px"></div><div id="burn" style="font-size:12px;color:#a3271c;min-height:15px;margin-top:3px"></div>
 
-<div class="label">Exercise</div>
-<div class="chips" id="exChips"></div>
-<div class="label">String</div>
-<div class="chips" id="sChips"></div>
-<div class="label">Weight</div>
-<div class="chips" id="wChips"></div>
 
 
 <div id="toast"></div>
@@ -387,35 +395,24 @@ function bars(){
 }
 function ui(){
  bars();
- var ec=$("exChips");ec.innerHTML="";
- EXER.forEach(function(e){var b=document.createElement("button");var own=S.ex.indexOf(e.id)>=0;
-  b.className="chip"+(S.sel.ex===e.id?" on":"")+(own?"":" lock");
-  var why=own?"":lockReason(e),bal=e.f.length>1?Math.round(balance(e)*100):0;
-  b.textContent=own?e.name+(e.f.length>1&&bal<balNeed(e)*100?" "+bal+"%":""):e.name+" ("+unlText(e)+")";
-  b.onclick=function(){if(own){S.sel.ex=e.id;S.sawWarn=false;if(e.f.length>1&&balance(e)<balNeed(e))say(balMsg(e),1);refresh()}
-   else say(why,1)};
-  ec.appendChild(b)});
- var wc=$("wChips");wc.innerHTML="";var c=cap();
- var shown=0;
- WEIGHTS.forEach(function(w){var own=S.wOwned.indexOf(w.id)>=0;if(!own){if(shown>=2)return;shown++}
-  var b=document.createElement("button");var weak=w.lb>c;
-  b.className="chip"+(S.sel.w===w.id?" on":"")+(own&&!weak?"":" lock");
-  b.textContent=own?w.name+(weak?" (string too weak)":""):w.name+" "+w.cost+"t";
-  b.onclick=function(){
-   if(!own){if(S.tokens<w.cost){say("Need "+w.cost+" tokens",1);return}
-    S.tokens-=w.cost;S.wOwned.push(w.id);
-    if(weak){say("Bought "+w.name+". It needs "+stringFor(w.lb).name+" to hang it.",1)}else{S.sel.w=w.id;say("Bought "+w.name)}refresh();return}
-   if(weak){say(w.name+" needs "+stringFor(w.lb).name+" ("+stringFor(w.lb).cap+" lb). Buy it in the String row.",1);return}
-   S.sel.w=w.id;S.sawWarn=false;refresh()};wc.appendChild(b)});
- var sc=$("sChips");sc.innerHTML="";var cur=curString(),ns=0;
- STRINGS.forEach(function(st){var own=S.strings.indexOf(st.id)>=0;if(own&&st!==cur)return;if(!own){if(st.cap<cur.cap||ns>=2)return;ns++}
-  var b=document.createElement("button");b.className="chip"+(own?" on":" lock");
-  b.textContent=own?st.name+" ("+st.cap+" lb)":st.name+" "+st.cap+" lb, "+st.cost+"t";
-  b.onclick=function(){if(own)return;if(S.tokens<st.cost){say("Need "+st.cost+" tokens",1);return}
-   S.tokens-=st.cost;S.strings.push(st.id);say("New string: "+st.name+". Holds "+st.cap+" lb.");refresh()};sc.appendChild(b)});
+ selectorUI();
  trainerUI();shopUI();
 }
 function refresh(){save();render(true);ui()}
+function ownedEx(){return EXER.filter(function(e){return S.ex.indexOf(e.id)>=0})}
+function ownedW(){return WEIGHTS.filter(function(w){return S.wOwned.indexOf(w.id)>=0&&w.lb<=cap()})}
+function selectorUI(){var ex=exById(S.sel.ex),L=ownedEx(),i=L.indexOf(ex);
+ $("exName").innerHTML=ex.name+"<small>"+ex.f.map(function(k){return FINGERS[k].name}).join(" and ")+(ex.f.length>1&&balance(ex)<balNeed(ex)?". Fingers "+Math.round(balance(ex)*100)+" percent matched":"")+"</small>";
+ $("exPrev").disabled=i<=0;$("exNext").disabled=i>=L.length-1;
+ var w=wById(S.sel.w),WL=ownedW(),wi=WL.indexOf(w);
+ $("wName").innerHTML=w.name+"<small>on "+curString().name.toLowerCase()+". Tap the weight in the drawing to upgrade</small>";
+ $("wPrev").disabled=wi<=0;$("wNext").disabled=wi<0||wi>=WL.length-1;
+ var next=EXER.filter(function(e){return S.ex.indexOf(e.id)<0})[0];
+ $("goal").textContent=next?"Next unlock: "+next.name+", at "+unlText(next)+".":"Every exercise unlocked.";}
+$("exPrev").onclick=function(){var L=ownedEx(),i=L.indexOf(exById(S.sel.ex));if(i>0){S.sel.ex=L[i-1].id;S.sawWarn=false;refresh()}};
+$("exNext").onclick=function(){var L=ownedEx(),i=L.indexOf(exById(S.sel.ex));if(i<L.length-1){S.sel.ex=L[i+1].id;S.sawWarn=false;refresh()}};
+$("wPrev").onclick=function(){var L=ownedW(),i=L.indexOf(wById(S.sel.w));if(i>0){S.sel.w=L[i-1].id;S.sawWarn=false;refresh()}};
+$("wNext").onclick=function(){var L=ownedW(),i=L.indexOf(wById(S.sel.w));if(i>=0&&i<L.length-1){S.sel.w=L[i+1].id;S.sawWarn=false;refresh()}};
 
 /* ---------- pump ---------- */
 var anim=null,lastPump=0;
@@ -560,6 +557,7 @@ function planCard(){
 }
 function trainerUI(){
  var c=$("trainerCard");
+ c.style.display=S.trainer?"block":"none";
  if(!S.trainer){c.innerHTML='<div class="t">Workout Card</div>No trainer hired. Visit the Trainer tab to get a daily plan with the best return on your stamina.';return}
  var T=TRAINERS[S.trainer-1];
  if(!S.card)S.card=planCard();
@@ -576,7 +574,7 @@ function trainerUI(){
 }
 
 /* ---------- shops ---------- */
-var TABS=[["ach","Trophies"],["chal","Contests"],["boost","Boosts"],["gym","Gear"],["food","Nutrition"],["coach","Trainer"],["style","Style"],["rehab","Recovery"],["codex","Anatomy"]];
+var TABS=[["chal","Contests"],["boost","Boosts"],["shop","Shop"],["style","Salon"],["ach","Trophies"],["codex","Anatomy"]];
 function shopUI(){
  var t=$("tabs");t.innerHTML="";
  TABS.forEach(function(x){var b=document.createElement("button");b.className="tab"+(S.tab===x[0]?" on":"");b.textContent=x[1];b.onclick=function(){S.tab=x[0];ui();save()};t.appendChild(b)});
@@ -584,18 +582,20 @@ function shopUI(){
  function row(name,desc,label,can,fn){var d=document.createElement("div");d.className="item";
   var a=document.createElement("div");a.innerHTML=name+"<small>"+desc+"</small>";var b=document.createElement("button");b.textContent=label;b.disabled=!can;b.onclick=fn;d.appendChild(a);d.appendChild(b);s.appendChild(d)}
  var selF=exById(S.sel.ex).f[0];
- if(S.tab==="gym"){
+ function sec(t){var h=document.createElement("div");h.className="sech";h.textContent=t;s.appendChild(h)}
+ if(["gym","food","coach","rehab"].indexOf(S.tab)>=0)S.tab="shop";
+ if(S.tab==="shop"){sec("Gear");
   STRINGS.forEach(function(st){var own=S.strings.indexOf(st.id)>=0;
    row(st.name,"Holds up to "+st.cap+" lb",own?"Owned":st.cost+"t",!own&&S.tokens>=st.cost,function(){S.tokens-=st.cost;S.strings.push(st.id);say("New string: "+st.name);refresh()})});
   WEIGHTS.forEach(function(w){var own=S.wOwned.indexOf(w.id)>=0;if(w.cost===0)return;
    row(w.name,fmtLb(w.lb),own?"Owned":w.cost+"t",!own&&S.tokens>=w.cost,function(){S.tokens-=w.cost;S.wOwned.push(w.id);if(w.lb<=cap())S.sel.w=w.id;say("Bought "+w.name+(w.lb>cap()?". Needs "+stringFor(w.lb).name:""));refresh()})});
  }
- if(S.tab==="food"){
+ if(S.tab==="shop"){sec("Nutrition");
   row("Knuckle Whey Shake","Muscle growth x1.5 for today",S.shake?"Active":"15t",!S.shake&&S.tokens>=15,function(){S.tokens-=15;S.shake=true;say("Glug glug. Gains incoming.");refresh()});
   row("Pinky Pre-Workout","Refills 40 hand stamina. Max 2 a day ("+S.electro+"/2)","10t",S.electro<2&&S.tokens>=10,function(){S.tokens-=10;S.electro++;S.hand=Math.min(handMax(),S.hand+40);say("Jittery and ready.");refresh()});
   row("Keto for Cuticles Diet","Finger stamina +30%. Costs 40t every morning",S.diet?"Cancel":"40t",S.diet||S.tokens>=40,function(){if(S.diet){S.diet=false;say("Diet cancelled. Pizza time.")}else{S.tokens-=40;S.diet=true;say("Diet started.")}refresh()});
  }
- if(S.tab==="coach"){
+ if(S.tab==="shop"){sec("Trainer");
   TRAINERS.forEach(function(T){var cur=S.trainer===T.lvl;
    row(T.name,T.desc+" Hire "+T.hire+"t, then "+T.fee+"t a day.",cur?"Fire":T.hire+"t",cur||S.tokens>=T.hire,function(){if(cur){S.trainer=0;S.card=null;say("Trainer fired.")}else{S.tokens-=T.hire;S.trainer=T.lvl;S.card=null;S.cardDone=0;S.cardPaid=false;say(T.name+" hired.")}refresh()})});
  }
@@ -641,7 +641,7 @@ function shopUI(){
   UPS.forEach(function(u){var lv=S.up[u.id]||0,max=lv>=u.costs.length,c=max?0:u.costs[lv];
    row(u.name+" Lv "+lv,u.desc,max?"Maxed":c+"t",!max&&S.tokens>=c,function(){S.tokens-=c;S.up[u.id]=lv+1;say(u.name+" level "+(lv+1));refresh()})});
  }
- if(S.tab==="rehab"){
+ if(S.tab==="shop"){sec("Recovery");
   var F=S.fingers[selF];
   row("Hands-on Massage","Tap the "+FINGERS[selF].name+" rapidly to knead out injury and restore a little stamina. Free, but people may stare.","Massage",!F.splint,function(){openMassage(selF)});
   row("Ice Bath","Heals 15 injury on every finger","50t",S.tokens>=50,function(){S.tokens-=50;FORDER.forEach(function(k){if(!S.fingers[k].splint)S.fingers[k].injury=Math.max(0,S.fingers[k].injury-15)});say("Brrr.");refresh()});
