@@ -66,6 +66,14 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 .cbox p{font-size:14px;line-height:1.45;font-style:italic}
 .ctag{font-size:11px;letter-spacing:2px;color:var(--red);text-transform:uppercase}
 #celebOk{font:bold 16px Georgia,serif;border:2px solid var(--ink);background:#fff;padding:10px 18px;box-shadow:3px 3px 0 var(--ink)}
+#massage{position:fixed;inset:0;background:rgba(246,240,225,.97);display:none;align-items:center;justify-content:center;z-index:10;padding:12px}
+.mbox{width:100%;max-width:480px;text-align:center;border:2.5px solid var(--ink);background:#fffaf0;box-shadow:5px 5px 0 var(--ink);padding:12px}
+.mbox h2{font-size:20px;margin:4px 0;font-variant:small-caps}
+.note2{font-size:13px;font-style:italic;color:var(--soft);margin-bottom:6px}
+#msvg{width:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#mstat{font-size:13px;margin:6px 0}
+#mdone{font:bold 16px Georgia,serif;border:2px solid var(--ink);background:#fff;padding:9px 18px;box-shadow:3px 3px 0 var(--ink)}
+.rip{animation:rip .45s ease-out forwards}@keyframes rip{to{r:22;opacity:0}}
 .foot{font-size:11px;color:var(--soft);text-align:center;margin-top:10px;font-style:italic}
 </style>
 </head>
@@ -114,7 +122,7 @@ h1{font-size:20px;margin:4px 0 2px;letter-spacing:1px;text-align:center;font-var
 <div class="foot">A new day starts at midnight, your local time. Splints, fees and overnight healing run on the real clock.</div>
 <div class="foot">Clinical note: the subject is operating a digital finger with a physical finger. The irony has been logged.</div>
 <div class="foot">For entertainment only. Do not hang your body from one finger.</div>
-<div id="sheetBg"></div><div id="sheet"></div><div id="celeb"></div>
+<div id="sheetBg"></div><div id="sheet"></div><div id="celeb"></div><div id="massage"></div>
 
 <script>
 (function(){
@@ -246,7 +254,8 @@ function drawFinger(g,k,active){
  var D=FINGERS[k],F=S.fingers[k];
  var thick=1+Math.min(F.mp/3000,0.35);
  var wd=D.w*thick,L=D.len,sy=flex[k],h=wd/2;
- var fg=el("g",{transform:"translate("+D.x+","+(D.y||118)+")"+(D.rot?" rotate("+D.rot+")":"")},g);
+ var wagA=(contest&&contest.wag&&k==="index")?contest.wag:0;
+ var fg=el("g",{transform:"translate("+D.x+","+(D.y||118)+")"+(D.rot?" rotate("+D.rot+")":"")+(wagA?" rotate("+wagA+")":"")},g);
  var inner=el("g",{transform:"scale(1,"+sy+")"},fg);
  var thumb=k==="thumb";
  var J=thumb?[L*0.52]:[L*0.45,L*0.75];
@@ -623,8 +632,12 @@ function shopUI(){
   CHAL.forEach(function(c){var rec=(S.rec||{})[recKey(c.id)]||0;
    row(c.name,c.desc+" Record "+rec.toFixed(1)+"s.",chal?"Running":"Start",!chal,function(){startChal(c.id)})});
   var hp=document.createElement("div");hp.className="item";hp.innerHTML="<div>Pointing Contests<small>Six seconds. Every tap is a point. Index strength sets how hard each point lands, and faster taps hit harder. Beat a rival to face the next.</small></div>";s.appendChild(hp);
+  var pp=document.createElement("div");pp.className="item";pp.innerHTML="<div>Your pose<small>Poses work like rock paper scissors. Each pose beats two others and loses to two. The winning side hits harder. Every rival has favorite poses.</small></div>";s.appendChild(pp);
+  var pc2=document.createElement("div");pc2.className="chips";pc2.style.padding="4px 2px";
+  POSES.forEach(function(po){var b=document.createElement("button");b.className="chip"+((S.pose||"disbelief")===po.id?" on":"");b.textContent=po.name;
+   b.onclick=function(){S.pose=po.id;say(po.name+". "+po.desc);ui();save()};pc2.appendChild(b)});s.appendChild(pc2);
   RIVALS.forEach(function(r,i){var beat=(S.beat||{})[r.id],open=i===0||(S.beat||{})[RIVALS[i-1].id];
-   row(r.name+(beat?" (beaten)":""),open?r.note+" Points at "+r.rate+" a second.":"Beat "+RIVALS[i-1].name+" first.",open?"Point":"Locked",open&&!chal&&!contest,function(){startContest(r.id)})});
+   row(r.name+(beat?" (beaten)":""),open?r.note+" Favors "+r.fav.map(function(f){return poseById(f).name}).join(" and ")+".":"Beat "+RIVALS[i-1].name+" first.",open?"Point":"Locked",open&&!chal&&!contest,function(){startContest(r.id)})});
  }
  if(S.tab==="boost"){
   var lc=lvlCost(),L=S.lvl||1;
@@ -634,7 +647,7 @@ function shopUI(){
  }
  if(S.tab==="rehab"){
   var F=S.fingers[selF];
-  row("Finger Massage","Heals 12 injury on the "+FINGERS[selF].name,"20t",S.tokens>=20&&F.injury>0&&!F.splint,function(){S.tokens-=20;F.injury=Math.max(0,F.injury-12);say("Ahh. Knuckles unknotted.");refresh()});
+  row("Hands-on Massage","Tap the "+FINGERS[selF].name+" rapidly to knead out injury and restore a little stamina. Free, but people may stare.","Massage",!F.splint,function(){openMassage(selF)});
   row("Ice Bath","Heals 15 injury on every finger","50t",S.tokens>=50,function(){S.tokens-=50;FORDER.forEach(function(k){if(!S.fingers[k].splint)S.fingers[k].injury=Math.max(0,S.fingers[k].injury-15)});say("Brrr.");refresh()});
   row("Physical Therapy","Heals 45 injury on the "+FINGERS[selF].name+". Uses up all its stamina.","80t",S.tokens>=80&&F.injury>0&&!F.splint,function(){S.tokens-=80;F.injury=Math.max(0,F.injury-45);F.stam=0;say("PT session done. That finger is spent for now.");refresh()});
  }
@@ -998,7 +1011,7 @@ function fingerSheet(k){var F=S.fingers[k],D=FINGERS[k];var ex=null;EXER.forEach
   stat(sh,"Full reps logged: "+((S.reps||{})[k]||0)+". Holding costs "+Math.round((LOCK[k]||0.7)*100)+" percent of a lift.");
   if(ex){var own=S.ex.indexOf(ex.id)>=0;
    srow(sh,"Train the "+D.name,own?ex.name:ex.name+" unlocks at "+unlText(ex)+".",own?(S.sel.ex===ex.id?"Training":"Train"):"Locked",own&&S.sel.ex!==ex.id,function(){S.sel.ex=ex.id;S.sawWarn=false;closeSheet()})}
-  srow(sh,"Finger Massage","Heals 12 injury.","20t",S.tokens>=20&&F.injury>0&&!F.splint,function(){S.tokens-=20;F.injury=Math.max(0,F.injury-12)});
+  srow(sh,"Hands-on Massage","Tap the finger rapidly to knead it. Free, but people may stare.","Massage",!F.splint,function(){closeSheet();openMassage(k)});
   srow(sh,"Nail Salon","Paint the "+D.name+" nail.","Open",true,function(){S.tab="style";S.styleF=k;closeSheet();setTimeout(function(){$("tabs").scrollIntoView({behavior:"smooth"})},50)});
  })}
 function handSheet(){var L=S.lvl||1,lc=lvlCost();
@@ -1049,28 +1062,78 @@ function giftSVG(){return '<svg viewBox="0 0 200 210" width="190" height="200"><
  '<path d="M100 114 l-8 18 M106 114 l8 18" stroke="#c0392b" stroke-width="4"/>'+
  '<text x="150" y="40" font-family="Georgia" font-style="italic" font-size="9" fill="#1d1a16">Fig. 1</text><text x="150" y="52" font-family="Georgia" font-style="italic" font-size="8" fill="#6b6355">one (1)</text><text x="150" y="62" font-family="Georgia" font-style="italic" font-size="8" fill="#6b6355">middle finger</text></svg>'}
 
+/* ---------- hands-on massage ---------- */
+var msg2=null;
+function openMassage(k){var F=S.fingers[k];if(F.splint){say("Splinted fingers cannot be massaged.",1);return}
+ msg2={k:k,taps:0,squash:0};var m=$("massage");
+ m.innerHTML='<div class="mbox"><div class="ctag">Hands-on Therapy</div><h2>Massage the '+FINGERS[k].name+'</h2><div class="note2">Tap the finger fast. Anyone watching may ask what you are doing. You are massaging your digital finger.</div><svg id="msvg" viewBox="0 0 360 170"></svg><div id="mstat"></div><button id="mdone">Done</button></div>';
+ m.style.display="flex";drawMassage();
+ var sv=$("msvg");sv.addEventListener("pointerdown",function(e){e.preventDefault();massageTap(e)});
+ $("mdone").onclick=function(){m.style.display="none";msg2=null;refresh()};
+ requestAnimationFrame(massageLoop)}
+function massageTap(e){if(!msg2)return;var F=S.fingers[msg2.k],sv=$("msvg"),pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;var p=pt.matrixTransform(sv.getScreenCTM().inverse());
+ if(p.x<40||p.x>330||p.y<40||p.y>130)return;
+ msg2.taps++;msg2.squash=1;F.injury=Math.max(0,F.injury-0.6);F.stam=Math.min(fingerMax(msg2.k),F.stam+0.35);
+ var g=$("msvg"),c=el("circle",{cx:p.x,cy:p.y,r:4,fill:"none",stroke:"#a3271c","stroke-width":1.4,class:"rip"},g);
+ setTimeout(function(){if(c.parentNode)c.parentNode.removeChild(c)},450);
+ if(msg2.taps%4===0)blip(180+Math.random()*60,0);if(navigator.vibrate)try{navigator.vibrate(8)}catch(x){}
+ drawMassage()}
+function massageLoop(){if(!msg2)return;msg2.squash=Math.max(0,msg2.squash-0.12);drawMassage();requestAnimationFrame(massageLoop)}
+function drawMassage(){var sv=$("msvg");if(!sv||!msg2)return;var keep=[];sv.querySelectorAll(".rip").forEach(function(r){keep.push(r)});
+ while(sv.firstChild)sv.removeChild(sv.firstChild);
+ var F=S.fingers[msg2.k],sq=1-0.06*msg2.squash,st=stage(F.injury);
+ var defs=el("defs",{},sv);var pt=el("pattern",{id:"mh",width:5,height:5,patternUnits:"userSpaceOnUse",patternTransform:"rotate(45)"},defs);el("line",{x1:0,y1:0,x2:0,y2:5,stroke:"#1d1a16","stroke-width":0.6},pt);
+ var ph=el("pattern",{id:"mr",width:4,height:4,patternUnits:"userSpaceOnUse",patternTransform:"rotate(30)"},defs);el("line",{x1:0,y1:0,x2:0,y2:4,stroke:"#a3271c","stroke-width":1.1},ph);
+ var g=el("g",{transform:"translate(0,"+(85*(1-sq))+") scale(1,"+sq+")"},sv);
+ el("path",{d:"M0 40 Q30 34 60 44 L60 132 Q30 140 0 134z",fill:"#fff",stroke:"#1d1a16","stroke-width":1.4},g);
+ var d="M58 50 Q130 44 190 52 Q250 50 300 60 Q330 66 334 86 Q334 108 306 116 Q250 124 190 120 Q130 128 58 126z";
+ el("path",{d:d,fill:"#fff",stroke:"#1d1a16","stroke-width":1.8},g);
+ el("path",{d:"M60 112 Q130 120 190 116 Q250 118 304 110 Q320 106 326 98 L326 106 Q314 120 250 124 Q190 128 130 126 Q90 128 60 126z",fill:"url(#mh)",opacity:0.6},g);
+ el("path",{d:"M150 46 q4 -6 10 0 M248 52 q4 -6 10 0",fill:"none",stroke:"#1d1a16","stroke-width":1.2},g);
+ [[155,118],[252,118]].forEach(function(c){el("path",{d:"M"+(c[0]-6)+" "+(c[1]+2)+" q6 -8 12 0 M"+(c[0]-4)+" "+(c[1]+5)+" q4 -6 8 0",fill:"none",stroke:"#1d1a16","stroke-width":0.8},g)});
+ el("path",{d:"M276 56 Q306 54 322 66 Q318 74 298 72 Q282 70 276 64z",fill:"#fbf7ec",stroke:"#1d1a16","stroke-width":1},g);
+ if(st>=1)el("path",{d:d,fill:"url(#mr)",opacity:Math.min(0.8,F.injury/120)},g);
+ el("text",{x:180,y:162,"text-anchor":"middle","font-size":10,"font-style":"italic","font-family":"Georgia",fill:"#6b6355"},sv).textContent="Fig. "+FINGERS[msg2.k].name+" finger, lateral view";
+ keep.forEach(function(r){sv.appendChild(r)});
+ var ms=$("mstat");if(ms)ms.textContent=STAGES[stage(F.injury)]+". Injury "+Math.round(F.injury)+". Stamina "+Math.floor(F.stam)+" of "+fingerMax(msg2.k)+". Kneads "+msg2.taps+".";
+ if(F.injury<=0&&msg2.taps>0&&!msg2.healed){msg2.healed=1;toast("Fully kneaded","The "+FINGERS[msg2.k].name+" reports no further complaints.")}}
+
 /* ---------- pointing contest ---------- */
+var POSES=[
+ {id:"creation",name:"The Creation",desc:"The fingertip reach from the old chapel ceiling. Gentle, divine, almost touching.",curl:{middle:0.75,ring:0.72,pinky:0.7,thumb:0.85}},
+ {id:"mirror",name:"The Mirror Point",desc:"Two identical people pointing at each other, each certain the other is the impostor.",curl:{middle:0.55,ring:0.55,pinky:0.55,thumb:0.6}},
+ {id:"disbelief",name:"The Disbelief",desc:"This guy isn't real. Index locked forward, face of total skepticism.",curl:{middle:0.58,ring:0.56,pinky:0.56,thumb:0.65}},
+ {id:"wag",name:"The Finger Wag",desc:"Not in my house. Side to side, slow and certain.",curl:{middle:0.55,ring:0.55,pinky:0.55,thumb:0.6},wag:1},
+ {id:"guns",name:"Finger Guns",desc:"Index out, thumb cocked. Pew.",curl:{middle:0.55,ring:0.55,pinky:0.55,thumb:1}}
+];
+function poseById(id){for(var i=0;i<POSES.length;i++)if(POSES[i].id===id)return POSES[i];return POSES[2]}
+function poseEdge(a,b){var ia=POSES.indexOf(a),ib=POSES.indexOf(b);if(ia===ib)return 0;var d=(ib-ia+5)%5;return d<=2?1:-1}
+var POSE_WHY={"creation>mirror":"Divine reach outranks mortal accusation.","creation>disbelief":"Hard to doubt a miracle.","mirror>disbelief":"You cannot doubt your own reflection.","mirror>wag":"The wag just wags back at itself.","disbelief>wag":"You don't believe their house exists.","disbelief>guns":"Nobody is scared of imaginary bullets.","wag>guns":"Not in my house, and no guns either.","wag>creation":"Not even you, sir.","guns>creation":"Pew. The ceiling has holes now.","guns>mirror":"Shoot first, ask which one is real later."};
+function poseWhy(a,b){return POSE_WHY[a.id+">"+b.id]||POSE_WHY[b.id+">"+a.id]||"Even match."}
 var RIVALS=[
- {id:"r1",name:"Darlene K., 63",note:"Case 7. Crossing guard for 31 years. Points at traffic professionally. Has never been ignored.",rate:20,reward:40},
- {id:"r2",name:"Brent V., 29",note:"Case 12. Fantasy league commissioner. Points at screens and blames them.",rate:45,reward:90},
- {id:"r3",name:"Prof. Ingrid M., 55",note:"Case 19. Has pointed at a whiteboard every weekday since 1994. Laser pointers are beneath her.",rate:80,reward:200},
- {id:"r4",name:"Referee Duane T., 47",note:"Case 21. Thirty years of pointing at the spot of the foul. Finger is registered with the league.",rate:115,reward:350},
- {id:"r5",name:"The Accuser",note:"Case 23. Age and identity unknown. Witnesses describe only the finger.",rate:150,reward:600}
+ {id:"r1",name:"Darlene K., 63",note:"Case 7. Crossing guard for 31 years. Points at traffic professionally. Has never been ignored.",rate:20,reward:40,fav:["disbelief","wag"]},
+ {id:"r2",name:"Brent V., 29",note:"Case 12. Fantasy league commissioner. Points at screens and blames them.",rate:45,reward:90,fav:["guns","mirror"]},
+ {id:"r3",name:"Prof. Ingrid M., 55",note:"Case 19. Has pointed at a whiteboard every weekday since 1994. Laser pointers are beneath her.",rate:80,reward:200,fav:["creation","disbelief"]},
+ {id:"r4",name:"Referee Duane T., 47",note:"Case 21. Thirty years of pointing at the spot of the foul. Finger is registered with the league.",rate:115,reward:350,fav:["wag","guns"]},
+ {id:"r5",name:"The Accuser",note:"Case 23. Age and identity unknown. Witnesses describe only the finger.",rate:150,reward:600,fav:["mirror","creation","wag"]}
 ];
 var contest=null;
 function startContest(id){var r=RIVALS.filter(function(x){return x.id===id})[0];
  if(S.fingers.index.splint){say("Index is in a splint. No pointing.",1);return}
- contest={r:r,t0:performance.now(),you:0,them:0,last:0,taps:0,dur:6000,go:performance.now()+1500};
+ var mine=poseById(S.pose||"disbelief"),theirs=poseById(r.fav[Math.floor(Math.random()*r.fav.length)]),edge=poseEdge(mine,theirs);
+ contest={r:r,t0:performance.now(),you:0,them:0,last:0,taps:0,dur:6000,go:performance.now()+1500,mine:mine,theirs:theirs,edge:edge,myM:edge>0?1.3:edge<0?0.8:1,thM:edge<0?1.3:edge>0?0.8:1};
  $("pump").textContent="GET READY";$("pump").scrollIntoView({block:"end",behavior:"smooth"});
- say("Pointing contest vs "+r.name+". Tap PUMP as fast and hard as you can.");requestAnimationFrame(contestStep)}
+ say(r.name+" throws "+theirs.name+". You throw "+mine.name+". "+(edge>0?"Advantage you. ":edge<0?"Advantage them. ":"")+poseWhy(mine,theirs),edge<0);requestAnimationFrame(contestStep)}
 function contestTap(){var c=contest,now=performance.now();if(now<c.go)return;
  var gap=c.last?now-c.last:300;c.last=now;var vel=gap<140?1.35:gap<220?1.15:gap<350?1:0.8;
  var F=S.fingers.index,cost=pumpCost(exById("index"),{lb:1,id:"x"})*0.25+0.4;
  var weak=F.stam<=0?0.3:1;F.stam=Math.max(0,F.stam-cost);
- c.you+=(strength("index")*0.6+3)*vel*weak*(1+0.1*mus("inter"));c.taps++;flex.index=0.6;blip(300+vel*120,0)}
+ c.you+=(strength("index")*0.6+3)*vel*weak*(1+0.1*mus("inter"))*c.myM;c.taps++;flex.index=0.6;blip(300+vel*120,0)}
 function contestStep(t){if(!contest)return;var c=contest;
- if(t>=c.go){var dt=1/60;c.them+=c.r.rate*dt*(0.85+Math.random()*0.3);}
+ if(t>=c.go){var dt=1/60;c.them+=c.r.rate*dt*(0.85+Math.random()*0.3)*c.thM;}
  flex.index=Math.min(1,flex.index+0.08);
+ var cu=c.mine.curl;["middle","ring","pinky","thumb"].forEach(function(k){flex[k]=cu[k]});
+ c.wag=c.mine.wag?Math.sin(t/140)*14:0;
  render();
  var left=Math.max(0,(c.go+c.dur-t)/1000);
  $("pump").textContent=t<c.go?"GET READY":"POINT! "+left.toFixed(1)+"s";
@@ -1080,8 +1143,10 @@ function drawContest(){var c=contest,g=el("g",{},scene),mx=Math.max(c.you,c.them
  var T=function(y,t){el("text",{x:8,y:y,"font-size":8,"font-style":"italic","font-family":"Georgia",fill:"#1d1a16"},g).textContent=t};
  el("rect",{x:4,y:-86,width:180,height:40,fill:"#fffaf0",stroke:"#1d1a16","stroke-width":0.8},g);
  T(-76,"You "+Math.round(c.you));el("rect",{x:8,y:-73,width:170*c.you/mx,height:6,fill:"#6aa84f"},g);
- T(-58,c.r.name+" "+Math.round(c.them));el("rect",{x:8,y:-55,width:170*c.them/mx,height:6,fill:"#c0392b"},g)}
-function endContest(){var c=contest;contest=null;flex.index=1;$("pump").textContent="PUMP";
+ T(-58,c.r.name+" "+Math.round(c.them));el("rect",{x:8,y:-55,width:170*c.them/mx,height:6,fill:"#c0392b"},g);
+ var P=function(y,t,col){el("text",{x:356,y:y,"text-anchor":"end","font-size":8,"font-style":"italic","font-family":"Georgia",fill:col||"#1d1a16"},g).textContent=t};
+ P(-78,"You: "+c.mine.name);P(-66,"vs "+c.theirs.name);P(-54,c.edge>0?"Advantage you":c.edge<0?"Advantage them":"Even match",c.edge>0?"#3f6b2a":c.edge<0?"#a3271c":"#6b6355")}
+function endContest(){var c=contest;contest=null;FORDER.forEach(function(k){flex[k]=1});$("pump").textContent="PUMP";
  if(!S.beat)S.beat={};
  if(c.you>c.them){var first=!S.beat[c.r.id];S.beat[c.r.id]=(S.beat[c.r.id]||0)+1;var pay=first?c.r.reward:Math.round(c.r.reward*0.25);S.tokens+=pay;
   toast("You out-pointed "+c.r.name,"Final "+Math.round(c.you)+" to "+Math.round(c.them)+". +"+pay+" tokens.")}
